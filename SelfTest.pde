@@ -19,6 +19,7 @@ void runSelfTest() {
     else if (SELFTEST_ONLY.equals("tacdbg")) testSquadRetreat();     // TA5 진행 과정 출력
     else if (SELFTEST_ONLY.equals("fx")) testFx();                   // V0.8 전장 효과 FX1~FX5 (+ 스크린샷)
     else if (SELFTEST_ONLY.equals("view")) testView();               // V0.9 전장 연출 VW1~VW6 (+ 스크린샷)
+    else if (SELFTEST_ONLY.equals("menu")) testModesV10();           // V1.0 T20f~h (+ 설정 화면 스크린샷)
     else if (SELFTEST_ONLY.equals("part1")) {            // T1~T13 (진화 실험 제외)
       boolean ok = true;
       ok &= testGrid();
@@ -1497,8 +1498,78 @@ boolean testModes() {
   g.setMode(MODE_FREE, w);
   for (int i = 0; i < N_MODES; i++) g.cycle(w);
   boolean r2 = g.mode == MODE_FREE;
-  report("T20e 재시작과 모드 순환", r1 && r2, "재시작 후 시간 감소 없음 " + (r1 ? "O" : "X") + ", 5번 순환하면 처음으로 " + (r2 ? "O" : "X"));
+  report("T20e 재시작과 모드 순환", r1 && r2, "재시작 후 시간 감소 없음 " + (r1 ? "O" : "X") + ", " + N_MODES + "번 순환하면 처음으로 " + (r2 ? "O" : "X"));
   pass &= r1 && r2;
+  pass &= testModesV10();
+  return pass;
+}
+
+// T20f~h : V1.0 생존전, 관찰 모드 정복전, 시작 개체 수 설정
+boolean testModesV10() {
+  boolean pass = true;
+  GameMode g = new GameMode();
+
+  // 생존전 : 지휘 종족이 5분을 버티면 승리, 멸종하면 패배, 관찰 모드면 5분 뒤 개체 수 1위
+  World w = orderWorld(0);
+  w.spawnCluster(0, 30, 700, 750, 60);
+  w.spawnCluster(1, 50, 1700, 450, 60);
+  g.setMode(MODE_TIMED, w);
+  w.step();
+  g.update(w, 0);
+  boolean t1 = !g.over;
+  g.elapsed = g.SURVIVE_TIME - 0.5;
+  w.stepCount += 60;
+  g.update(w, 0);
+  boolean t2 = g.over && g.winner == 0;
+  g.setMode(MODE_TIMED, w);
+  g.elapsed = g.SURVIVE_TIME - 0.5;
+  w.stepCount += 60;
+  g.update(w, -1);
+  boolean t3 = g.over && g.winner == 1;                                     // 관찰 : 개체 수 1위 BLUE
+  g.setMode(MODE_TIMED, w);
+  w.setPopulation(0, 0);
+  w.step();
+  g.update(w, 0);
+  boolean t4 = g.over && g.winner == WIN_PLAYER_LOST;
+  report("T20f 생존전", t1 && t2 && t3 && t4, "진행 중 " + (t1 ? "O" : "X") + ", 5분 버티면 지휘 종족 승리 " + (t2 ? "O" : "X")
+    + ", 관찰 모드는 개체 수 1위 " + (t3 ? "O" : "X") + ", 지휘 종족 멸종 시 패배 " + (t4 ? "O" : "X"));
+  pass &= t1 && t2 && t3 && t4;
+
+  // 정복전(관찰 모드) : 70% 이상을 30초 유지한 종족이 승리, 한 종족만 남으면 그 종족
+  w = orderWorld(0);
+  w.spawnCluster(1, 100, 1700, 450, 80);
+  w.spawnCluster(2, 20, 700, 1200, 60);                                     // BLUE 83%
+  g.setMode(MODE_COMMAND, w);
+  boolean c1a = true;
+  for (int sec = 0; sec < 28; sec++) {
+    w.stepCount += 60;
+    g.update(w, -1);
+    if (g.over) c1a = false;
+  }
+  w.stepCount += 240;
+  g.update(w, -1);
+  boolean c1 = c1a && g.over && g.winner == 1;
+  w = orderWorld(0);
+  w.spawnCluster(2, 30, 1200, 750, 60);
+  g.setMode(MODE_COMMAND, w);
+  w.step();
+  g.update(w, -1);
+  boolean c2 = g.over && g.winner == 2;
+  report("T20g 정복전(관찰 모드)", c1 && c2, "70% 30초 유지한 종족 승리(28초에는 진행) " + (c1 ? "O" : "X") + ", 혼자 남으면 승리 " + (c2 ? "O" : "X"));
+  pass &= c1 && c2;
+
+  // 시작 개체 수 : 설정한 수로 시작하고, 기본값이면 기존 월드와 똑같다
+  World a = new World(77);
+  a.startPop[0] = 100;
+  a.startPop[1] = 0;
+  a.startPop[2] = 250;
+  a.reset(77);
+  boolean p1 = a.pop[0] == 100 && a.pop[1] == 0 && a.pop[2] == 250;
+  World b1 = new World(78), b2 = new World(78);
+  b2.reset(78);
+  boolean p2 = checksum(b1) == checksum(b2) && b1.pop[0] == INITIAL_PER_SPECIES;
+  report("T20h 시작 개체 수 설정", p1 && p2, "100/0/250 -> " + a.pop[0] + "/" + a.pop[1] + "/" + a.pop[2] + ", 기본값 재현성 " + (p2 ? "O" : "X"));
+  pass &= p1 && p2;
   return pass;
 }
 
@@ -1785,6 +1856,33 @@ boolean testRenderPerf() {
 int stFrame = 0;
 
 void selfTestFrame() {
+  if (SELFTEST_ONLY.equals("menu")) {                   // V1.0 설정 화면과 생존전 화면 스크린샷
+    worldObstacles = true;
+    world.reset(world.seed);
+    for (int i = 0; i < 300; i++) world.step();
+    fx.update(world, 0.016);
+    rdr.draw(world, cam, -1, fx, gm);
+    hud.lastRefresh = -100;
+    hud.draw(world, metrics, -1, timeScale, isPaused, gm, fx);
+    menu.open = true;
+    menu.sel = 2;
+    menu.pop[0] = 600;
+    menu.modeIdx = 2;                                   // 생존전
+    menu.draw();
+    save(sketchPath("shot_menu.png"));
+    menu.start();
+    for (int i = 0; i < 1200; i++) world.step();
+    gm.update(world, player);
+    world.countSpecies();
+    fx.update(world, 0.016);
+    rdr.draw(world, cam, player, fx, gm);
+    hud.lastRefresh = -100;
+    hud.draw(world, metrics, player, timeScale, isPaused, gm, fx);
+    save(sketchPath("shot_menu_after.png"));
+    println("menu shot: mode=" + gm.name() + " pop=" + world.pop[0] + "/" + world.pop[1] + "/" + world.pop[2] + " status=" + gm.status(world));
+    exit();
+    return;
+  }
   if (SELFTEST_ONLY.equals("view")) {                   // 전장 연출 스크린샷 (V0.9)
     viewShots();
     exit();

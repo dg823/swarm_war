@@ -9,8 +9,10 @@
 //        SPACE 일시정지, 1/2/3 지휘할 종족 선택, 0 관찰 모드(전 종족 AI), M 게임 모드, F 효과 수준, TAB 그래프, G 공간 격자, T 잔상,
 //        H HUD, R 재시작, N 새 시드, , . 배속, UP/DOWN 지휘 종족 개체 +-50 (디버그),
 //        Z 진형 순환(지휘 중이면 그 종족, 관찰 모드면 전 종족), B 분대 디버그 (V0.6)
+//        O 전장 설정 화면 (V1.0 : 모드, 지휘 종족, 시작 개체 수, 먹이, 장애물)
 //
-// 시작은 관찰 모드다(세 종족 모두 AI). 지휘는 관찰자가 개입하는 보조 기능이며, 명령은 지휘 중인 종족이 있을 때만 받는다.
+// 켜면 전장 설정 화면이 먼저 뜬다(뒤에서는 기본 전장이 관찰 모드로 돌아간다). 지휘는 관찰자가 개입하는 보조 기능이며,
+// 명령은 지휘 중인 종족이 있을 때만 받는다.
 
 PFont uiFont;
 World world;
@@ -22,6 +24,7 @@ Effects fx;
 GameMode gm;
 WarView view = new WarView();       // V0.9 전장 분석, 추적 카메라, 오버레이
 Minimap minimap = new Minimap();
+SetupMenu menu = new SetupMenu();   // V1.0 전장 설정 화면
 
 int player = -1;                    // 플레이어가 지휘하는 종족 (-1 = 관찰 모드, 모두 AI)
 boolean worldObstacles = true;      // 새 월드에 장애물을 놓는가 (자체 검증은 기존 결과와 비교하려고 끈다)
@@ -85,6 +88,7 @@ void draw() {
     minimap.draw(world, view, cam);
     drawBattleBanner(world, view);
   }
+  menu.draw();
 }
 
 void restart(long seed) {
@@ -95,6 +99,10 @@ void restart(long seed) {
 }
 
 void keyPressed() {
+  if (menu.handleKey(keyCode, key)) {                    // 설정 화면이 열려 있으면 모든 키를 가져간다 (O로 열기/닫기)
+    if (key == ESC) key = 0;                             // ESC로 프로그램이 꺼지지 않게
+    return;
+  }
   if (keyCode == 'W') kw = true;
   if (keyCode == 'A') ka = true;
   if (keyCode == 'S') ks = true;
@@ -148,6 +156,7 @@ void keyReleased() {
 
 // 좌클릭 = 이동 명령, 우클릭 = 방어 명령 (HUD 위는 제외)
 void mousePressed() {
+  if (menu.open) return;                                 // 설정 화면에서는 클릭 명령 없음
   if (hud.visible && minimap.hits(mouseX, mouseY)) {     // 미니맵 : 그 위치로 이동 (V0.9)
     if (minimap.hitsMap(mouseX, mouseY)) minimap.click(mouseX, mouseY, cam, view);
     return;

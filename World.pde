@@ -68,6 +68,7 @@ class World {
 
   float[] homeX = {700, 1700, 1700};     // 종족별 초기 거점
   float[] homeY = {750, 450, 1050};
+  int[] startPop = {INITIAL_PER_SPECIES, INITIAL_PER_SPECIES, INITIAL_PER_SPECIES};   // 시작 개체 수 (V1.0 설정 화면)
 
   World(long seed) {
     for (int i = 0; i < MAX_AGENTS; i++) pool[i] = new Agent();
@@ -117,7 +118,10 @@ class World {
     placeObstacles(worldObstacles);
     flow.reset();
     for (int s = 0; s < N_SPECIES; s++) cmd[s].reset(homeX[s], homeY[s]);
-    for (int s = 0; s < N_SPECIES; s++) spawnCluster(s, INITIAL_PER_SPECIES, homeX[s], homeY[s], 230);
+    for (int s = 0; s < N_SPECIES; s++) {                    // 거점 반경은 개체 수에 맞춰 (기본 400마리 = 230px)
+      int n = startPop[s];
+      if (n > 0) spawnCluster(s, n, homeX[s], homeY[s], max(80, 230 * sqrt(n / (float) INITIAL_PER_SPECIES)));
+    }
     for (int i = 0; i < count; i++) pool[i].age = rng.nextFloat() * 30;     // 번식 시점이 한꺼번에 몰리지 않게
     countSpecies();
   }

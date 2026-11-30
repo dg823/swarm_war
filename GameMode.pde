@@ -1,12 +1,34 @@
-// 게임 모드. 시뮬레이션 규칙은 같고, 승패 조건만 다르다.
-//   FREE      자유 시뮬레이션 : 끝이 없다
-//   SURVIVAL  생존 : 마지막까지 살아남는 종족이 승리
-//   CONQUEST  점령 : 오아시스 7곳 중 많이 차지한 종족이 점수를 얻는다. 500점 먼저 얻거나 10분 뒤 최고 점수가 승리
-//   EVOLUTION 진화 : 어느 종족이든 평균 세대가 12에 이르면(또는 15분) 평균 적응도가 가장 높은 종족이 승리
-//   COMMAND   지휘 : 플레이어 종족이 다른 종족을 모두 멸종시키거나, 전체의 70%를 30초 지키면 승리. 멸종하면 패배
+// 게임 모드. 시뮬레이션 규칙은 같고, 승패 조건만 다르다. (V1.0에서 이름을 로드맵에 맞추고 생존전을 추가)
+//   FREE      샌드박스    : 끝이 없다
+//   SURVIVAL  전멸전      : 마지막까지 살아남는 종족이 승리
+//   CONQUEST  지역 점령전 : 오아시스 7곳 중 많이 차지한 종족이 점수를 얻는다. 500점 먼저 얻거나 10분 뒤 최고 점수가 승리
+//   EVOLUTION 진화        : 어느 종족이든 평균 세대가 12에 이르면(또는 15분) 평균 적응도가 가장 높은 종족이 승리
+//   COMMAND   정복전      : 다른 종족을 모두 멸종시키거나, 전체의 70%를 30초 지키면 승리.
+//                           지휘 중이면 지휘 종족 기준(멸종하면 패배), 관찰 모드면 어느 종족이든 먼저 달성한 쪽
+//   TIMED     생존전      : 5분을 버틴다. 지휘 중이면 지휘 종족이 살아남으면 승리(멸종하면 패배),
+//                           관찰 모드면 5분 뒤 개체 수가 가장 많은 종족. 그 전에 한 종족만 남으면 그 종족 승리
+// 상수 값은 기존 검증과 저장된 결과를 위해 바꾸지 않는다. 화면의 순서는 MODE_ORDER를 따른다.
 
-final int MODE_FREE = 0, MODE_SURVIVAL = 1, MODE_CONQUEST = 2, MODE_EVOLUTION = 3, MODE_COMMAND = 4;
-final int N_MODES = 5;
+final int MODE_FREE = 0, MODE_SURVIVAL = 1, MODE_CONQUEST = 2, MODE_EVOLUTION = 3, MODE_COMMAND = 4, MODE_TIMED = 5;
+final int N_MODES = 6;
+final int[] MODE_ORDER = {MODE_COMMAND, MODE_SURVIVAL, MODE_TIMED, MODE_CONQUEST, MODE_FREE, MODE_EVOLUTION};
+
+String modeName(int m) {
+  String[] n = {"샌드박스", "전멸전", "지역 점령전", "진화", "정복전", "생존전"};
+  return n[m];
+}
+
+String modeRule(int m) {
+  String[] r = {
+    "승패 없이 자유롭게 관찰한다",
+    "마지막까지 살아남은 종족이 승리",
+    "오아시스 7곳을 차지해 500점을 먼저 얻거나, 10분 뒤 최고 점수가 승리",
+    "평균 세대 12(또는 15분)에 이르면 평균 적응도가 가장 높은 종족이 승리",
+    "다른 종족을 모두 없애거나 전체의 70%를 30초 유지하면 승리",
+    "5분을 버틴다. 지휘 종족이 살아남으면 승리, 관찰 중이면 5분 뒤 개체 수 1위가 승리"
+  };
+  return r[m];
+}
 final int WIN_NONE = -1, WIN_DRAW = -2, WIN_PLAYER_LOST = -3;
 
 class GameMode {
@@ -17,17 +39,18 @@ class GameMode {
   long lastStep;
   float[] points = new float[N_SPECIES];      // 점령 점수
   int[] zoneOwner = new int[7];               // 구역 점유자 (-1 중립)
-  float dominance;                            // 지휘 모드 : 전체의 70% 이상을 지킨 시간
+  float dominance;                            // 정복전 : 전체의 70% 이상을 지킨 시간
+  int domSpecies = -1;                        // 정복전(관찰 모드) : 지금 70% 이상인 종족
   final float ZONE_R = 180;
   final float CONQUEST_POINTS = 500, CONQUEST_TIME = 600;
   final float EVO_GEN = 12, EVO_TIME = 900;
   final float COMMAND_SHARE = 0.7, COMMAND_HOLD = 30;
+  final float SURVIVE_TIME = 300;
 
   int[] zoneCnt = new int[N_SPECIES * 7];
 
   String name() {
-    String[] n = {"자유 시뮬레이션", "생존", "점령", "진화", "지휘"};
-    return n[mode];
+    return modeName(mode);
   }
 
   void setMode(int m, World w) {
@@ -35,8 +58,11 @@ class GameMode {
     reset(w);
   }
 
+  // M 키 : 화면 순서(MODE_ORDER)대로 다음 모드
   void cycle(World w) {
-    setMode((mode + 1) % N_MODES, w);
+    int k = 0;
+    for (int i = 0; i < N_MODES; i++) if (MODE_ORDER[i] == mode) k = i;
+    setMode(MODE_ORDER[(k + 1) % N_MODES], w);
   }
 
   void reset(World w) {
@@ -44,6 +70,7 @@ class GameMode {
     winner = WIN_NONE;
     elapsed = 0;
     dominance = 0;
+    domSpecies = -1;
     lastStep = w.stepCount;
     for (int s = 0; s < N_SPECIES; s++) points[s] = 0;
     for (int z = 0; z < zoneOwner.length; z++) zoneOwner[z] = -1;
@@ -89,8 +116,31 @@ class GameMode {
           else dominance = 0;
           if (dominance >= COMMAND_HOLD) finish(player);
         }
+      } else {                                                  // 관찰 모드 : 어느 종족이든
+        int alive = aliveSpecies(w);
+        if (alive <= 1) {
+          finish(alive == 1 ? onlyAlive(w) : WIN_DRAW);
+        } else {
+          int lead = -1;
+          for (int s = 0; s < N_SPECIES; s++) if (w.pop[s] / (float) max(1, w.count) >= COMMAND_SHARE) lead = s;
+          if (lead >= 0 && lead == domSpecies) dominance += dt;
+          else dominance = 0;
+          domSpecies = lead;
+          if (lead >= 0 && dominance >= COMMAND_HOLD) finish(lead);
+        }
       }
+    } else if (mode == MODE_TIMED) {
+      int alive = aliveSpecies(w);
+      if (player >= 0 && w.pop[player] == 0) finish(WIN_PLAYER_LOST);
+      else if (alive <= 1) finish(alive == 1 ? onlyAlive(w) : WIN_DRAW);
+      else if (elapsed >= SURVIVE_TIME) finish(player >= 0 ? player : largestSpecies(w));
     }
+  }
+
+  int largestSpecies(World w) {
+    int best = 0;
+    for (int s = 1; s < N_SPECIES; s++) if (w.pop[s] > w.pop[best]) best = s;
+    return best;
   }
 
   void finish(int win) {
@@ -166,7 +216,12 @@ class GameMode {
       for (int s = 0; s < N_SPECIES; s++) if (w.pop[s] > 0) g = max(g, w.avgGen[s]);
       return "최고 평균 세대 " + nf(g, 1, 1) + " / " + int(EVO_GEN);
     }
-    return "지배 유지 " + nf(dominance, 1, 0) + " / " + int(COMMAND_HOLD) + "초 (70% 이상)";
+    if (mode == MODE_TIMED) {
+      int left = max(0, ceil(SURVIVE_TIME - elapsed));
+      return "남은 시간 " + left / 60 + ":" + nf(left % 60, 2) + "   생존 종족 " + aliveSpecies(w) + "/" + N_SPECIES;
+    }
+    String who = domSpecies >= 0 ? w.species[domSpecies].name + " " : "";
+    return "지배 유지 " + who + nf(dominance, 1, 0) + " / " + int(COMMAND_HOLD) + "초 (70% 이상)";
   }
 
   String resultText(World w) {
