@@ -74,6 +74,17 @@ class InfluenceMap {
     }
   }
 
+  // 새 월드 : 이전 전장의 병력 지도가 첫 전략 판단에 섞이지 않도록 비운다 (같은 시드 = 같은 결과)
+  void reset() {
+    for (int s = 0; s < N_SPECIES; s++) {
+      java.util.Arrays.fill(cnt[s], 0);
+      java.util.Arrays.fill(pow[s], 0);
+      frontCells[s] = 0;
+    }
+    ownP = 0;
+    enemyP = 0;
+  }
+
   boolean enemyNear(int s, int cx, int cy) {
     for (int y = max(0, cy - 1); y <= min(rows - 1, cy + 1); y++)
       for (int x = max(0, cx - 1); x <= min(cols - 1, cx + 1); x++)
@@ -222,7 +233,7 @@ class TacticalAI {
             setRole(q, ROLE_BREACH, ORD_ATTACK, bx, by);
           }
         } else {                                                   // 집중 : 모두 약한 지점으로
-          setRole(q, cm.order == ORD_ATTACK ? ROLE_MAIN : ROLE_MAIN, cm.order == ORD_ATTACK ? ORD_ATTACK : ORD_MOVE,
+          setRole(q, ROLE_MAIN, cm.order == ORD_ATTACK ? ORD_ATTACK : ORD_MOVE,
                   cm.order == ORD_ATTACK ? bx : cm.tx, cm.order == ORD_ATTACK ? by : cm.ty);
         }
       }

@@ -18,9 +18,10 @@ class Commander {
   float radius = 220;               // 방어 반경
   float rallyX, rallyY;             // 집결지 (후퇴 목적지)
   int aiTimer;
-  int formSet = FM_AUTO;
+  int formSet = FM_AUTO;            // 진형 설정 (V0.6). AUTO면 명령에 따라 정한다 (Z로 순환)
   float lastEff;                    // 전략 판단에 쓴 유효 전력비 (전술 AI가 포위/측면을 고를 때 쓴다)
-  int targetSp = -1;                // 공격 대상 종족            // 진형 설정 (V0.6). AUTO면 명령에 따라 정한다 (Z로 순환)
+  int targetSp = -1;                // 공격 대상 종족
+  final float[] ATTACK_THR = {0.9, 2.2, 99};   // RED는 공세적, BLUE는 압도적일 때만(수호자), GREEN은 싸우지 않는다
 
   // 무리 찾기용 거친 격자 (할당 없이 재사용)
   final int CC = 200;
@@ -43,6 +44,8 @@ class Commander {
     tx = homeX;
     ty = homeY;
     aiTimer = 0;
+    lastEff = 0;                                      // 이전 전장의 판단이 재시작 뒤 전술에 남지 않도록
+    targetSp = -1;
   }
 
   // 지금 적용되는 진형
@@ -75,6 +78,10 @@ class Commander {
       }
     }
     order = ORD_ATTACK;
+    // 전술 AI가 쓰는 공격 대상과 전력비를 플레이어 명령 기준으로 갱신한다
+    // (지휘를 넘겨받았을 때 AI 시절 값이 남아 엉뚱한 상대를 기준으로 포위/측면을 고르지 않도록)
+    targetSp = nearestEnemy(w);
+    lastEff = targetSp >= 0 ? w.powerSum[species] / max(1, w.powerSum[targetSp]) * MATCHUP_TABLE[species][targetSp] : 0;
   }
 
   void retreat() {
@@ -147,7 +154,7 @@ class Commander {
     // 전투력 합 비율에 종족 상성을 곱해 판단한다 (전투력 합만으로는 BLUE의 방어와 지원, GREEN의 도주를 반영하지 못한다)
     //   행 = 내 종족, 열 = 상대 종족. RED는 GREEN을 잡지만 BLUE에게는 지고, BLUE는 RED를 이기지만 GREEN을 못 따라잡는다.
     float[][] matchup = MATCHUP_TABLE;
-    float[] attackThr = {0.9, 2.2, 99};               // RED는 공세적, BLUE는 압도적일 때만(수호자), GREEN은 싸우지 않는다
+    float[] attackThr = ATTACK_THR;
 
     int ne = nearestEnemy(w);
     int target = -1;                                  // 가장 유리한 적 종족
@@ -164,14 +171,15 @@ class Commander {
 
     // 목표 주변까지 본다 (V0.7) : 목표 근처에 천적이 있으면 그 지역의 상성 보정 적 전력으로 다시 판단한다
     //   (RED가 GREEN을 노리다 바로 옆의 BLUE에게 무너지던 문제)
-    if (target >= 0 && findCluster(w, target)) {
+    boolean found = target >= 0 && findCluster(w, target);         // 목표 무리 위치 (tgtX, tgtY). 아래에서 다시 찾지 않고 재사용한다
+    if (found) {
       w.influence.localForce(species, tgtX, tgtY);
       if (w.influence.enemyP > 0) bestEff = min(bestEff, w.powerSum[species] / w.influence.enemyP);
     }
     lastEff = bestEff;
     targetSp = -1;
     float ned = ne >= 0 ? dist(w.cx[ne], w.cy[ne], w.cx[species], w.cy[species]) : 1e9;
-    if (target >= 0 && bestEff >= attackThr[species] && findCluster(w, target)) {
+    if (found && bestEff >= attackThr[species]) {
       order = ORD_ATTACK;
       targetSp = target;
       tx = tgtX;

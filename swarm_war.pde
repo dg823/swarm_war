@@ -65,6 +65,7 @@ void draw() {
   float frameDt = (now - lastMs) / 1000.0;
   lastMs = now;
 
+  if (!focused) kw = ka = ks = kd = false;               // 창을 벗어나면 keyReleased가 오지 않아 화면이 계속 흘러가는 것을 막는다
   float pan = 700 * min(frameDt, 0.1);
   if (kw || ks || ka || kd) view.camMode = CAM_FREE;     // 직접 움직이면 추적을 끈다
   if (kw) cam.pan(0, -pan);
@@ -77,10 +78,9 @@ void draw() {
   fx.update(world, min(frameDt, 0.1));
   view.update(world);                                    // V0.9 전장 분석 (5Hz)
   view.updateCamera(cam, world, min(frameDt, 0.1));
-  if (frameCount % 15 == 1) {
-    metrics.compute(world);
-    world.countSpecies();
-  }
+  if (frameCount % 15 == 1) world.countSpecies();
+  // 군집 지표(Metrics)는 화면에 쓰이지 않아 실행 중에는 계산하지 않는다 (격자를 다시 만드는 무거운 계산이라
+  // 15프레임마다 끊김을 만들었다). 자체 검증(T3 등)에서만 쓴다.
 
   rdr.draw(world, cam, player, fx, gm);
   hud.draw(world, metrics, player, timeScale, isPaused, gm, fx);
@@ -95,7 +95,8 @@ void restart(long seed) {
   world.reset(seed);
   world.setPlayer(player);
   gm.reset(world);
-  fx.battle.reset();                                     // 이전 전장의 그을음/예광 지우기 (V0.8)
+  fx.reset();                                            // 이전 전장의 파티클/그을음/예광 지우기 (V0.8)
+  view.reset();                                          // 이전 전장의 처치 기록/주요 교전 지우기 (V0.9)
 }
 
 void keyPressed() {
@@ -144,7 +145,6 @@ void keyPressed() {
   if (keyCode == TAB) hud.graphs = !hud.graphs;
   if (key == '.') timeScale = min(4, timeScale * 2);
   if (key == ',') timeScale = max(0.25, timeScale / 2);
-  metrics.compute(world);
 }
 
 void keyReleased() {
@@ -168,6 +168,7 @@ void mousePressed() {
 }
 
 void mouseWheel(processing.event.MouseEvent event) {
+  if (menu.open) return;                                 // 설정 화면 뒤의 전장이 확대되지 않게
   cam.zoomAt(mouseX, mouseY, pow(1.1, -event.getCount()));
   view.autoZoom = false;                                 // 직접 확대하면 추적 카메라의 자동 확대를 멈춘다
 }

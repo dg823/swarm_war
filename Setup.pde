@@ -19,6 +19,15 @@ class SetupMenu {
 
   int mode() { return MODE_ORDER[modeIdx]; }
 
+  // 다시 열 때는 지금 진행 중인 설정에서 시작한다 (실행 중에 1/2/3/0, M, 장애물로 바꾼 것이 ENTER로 되돌아가지 않도록)
+  void syncFromGame() {
+    for (int i = 0; i < N_MODES; i++) if (MODE_ORDER[i] == gm.mode) modeIdx = i;
+    ctrl = player;
+    for (int s = 0; s < N_SPECIES; s++) pop[s] = world.startPop[s];
+    food = world.eco.foodRate;
+    obstacles = worldObstacles;
+  }
+
   // 값 바꾸기 (d = -1 또는 +1)
   void change(int d) {
     if (sel == 0) modeIdx = (modeIdx + d + N_MODES) % N_MODES;
@@ -32,6 +41,7 @@ class SetupMenu {
   boolean handleKey(int kc, char k) {
     if (!open) {
       if (kc == 'O') {
+        syncFromGame();
         open = true;
         return true;
       }
@@ -46,8 +56,21 @@ class SetupMenu {
     return true;
   }
 
-  // 고른 설정으로 새 전장 (시드는 그대로라 같은 설정이면 같은 결과)
+  // 시작하자마자 끝나 버리는 설정이면 그 이유 (괜찮으면 null)
+  String problem() {
+    int alive = 0;
+    for (int s = 0; s < N_SPECIES; s++) if (pop[s] > 0) alive++;
+    if (alive == 0) return "개체가 하나도 없습니다";
+    if (ctrl >= 0 && pop[ctrl] == 0) return "지휘할 " + world.species[ctrl].name + "의 시작 개체가 0마리입니다";
+    int m = mode();
+    boolean versus = m == MODE_COMMAND || m == MODE_SURVIVAL || m == MODE_TIMED || m == MODE_CONQUEST;
+    if (versus && alive < 2) return modeName(m) + "은 두 종족 이상이 있어야 합니다";
+    return null;
+  }
+
+  // 고른 설정으로 새 전장 (시드는 그대로라 같은 설정이면 같은 결과). 시작할 수 없는 설정이면 아무것도 바꾸지 않는다.
   void start() {
+    if (problem() != null) return;
     open = false;
     worldObstacles = obstacles;
     for (int s = 0; s < N_SPECIES; s++) world.startPop[s] = pop[s];
@@ -76,8 +99,39 @@ class SetupMenu {
     return "";
   }
 
+  // 글자를 매 프레임 그리면 무겁다(text 한 번 약 0.5ms, 이 화면은 약 20번). 설정이 바뀔 때만 버퍼에 다시 그리고
+  // 매 프레임은 버퍼 이미지만 복사한다 (HUD와 같은 방식)
+  PGraphics buf;
+  int lastSig;
+
+  int signature() {
+    int h = ((sel * 31 + modeIdx) * 31 + ctrl + 1) * 31 + (obstacles ? 1 : 0);
+    for (int s = 0; s < N_SPECIES; s++) h = h * 31 + pop[s];
+    return h * 31 + (int) food;
+  }
+
   void draw() {
     if (!open) return;
+    int sig = signature();
+    if (buf == null || buf.width != width || buf.height != height || sig != lastSig) {
+      if (buf == null || buf.width != width || buf.height != height) buf = createGraphics(width, height);
+      lastSig = sig;
+      PGraphics saved = g;                       // 전역 그리기 함수가 버퍼에 그려지도록 g를 잠시 바꾼다
+      g = buf;
+      buf.beginDraw();
+      try {
+        buf.clear();
+        buf.textFont(uiFont);
+        drawContent();
+      } finally {
+        buf.endDraw();
+        g = saved;
+      }
+    }
+    image(buf, 0, 0);
+  }
+
+  void drawContent() {
     noStroke();
     fill(0, 170);
     rect(0, 0, width, height);
@@ -114,13 +168,20 @@ class SetupMenu {
       text((r == sel ? "<  " : "   ") + value(r) + (r == sel ? "  >" : ""), px + 250, y);
     }
 
-    fill(160);
+    String why = problem();
     textSize(13);
-    text(modeRule(mode()), px + 30, ry + 7 * 40 - 2);
+    if (why == null) {
+      fill(160);
+      text(modeRule(mode()), px + 30, ry + 7 * 40 - 2);
+    } else {
+      fill(255, 120, 100);
+      text("시작할 수 없음 : " + why, px + 30, ry + 7 * 40 - 2);
+    }
 
     float by = py + ph - 64;
     boolean onStart = sel == ROWS - 1;
-    fill(onStart ? color(90, 200, 110) : color(50, 110, 65));
+    if (why != null) fill(70);
+    else fill(onStart ? color(90, 200, 110) : color(50, 110, 65));
     rect(px + pw / 2 - 110, by, 220, 42, 8);
     fill(onStart ? 0 : 230);
     textAlign(CENTER, CENTER);

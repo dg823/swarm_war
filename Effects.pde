@@ -72,6 +72,14 @@ class Effects {
     }
   }
 
+  // 새 전장 : 남아 있는 파티클, 번식 링, 후광을 지운다 (배경 입자와 효과 수준은 그대로)
+  void reset() {
+    np = 0;
+    nr = 0;
+    for (int s = 0; s < N_SPECIES; s++) java.util.Arrays.fill(haloN[s], 0);
+    battle.reset();
+  }
+
   void cycleLevel() {
     level = (level + 1) % 4;
   }
@@ -269,12 +277,14 @@ class Effects {
     battle.drawAbove(rdr);                        // 연기, 충격파, 예광, 섬광 (V0.8)
     noStroke();
     for (int i = 0; i < np; i++) {
+      if (!rdr.visible(px[i], py[i])) continue;   // 화면 밖 파티클은 그리지 않는다 (반투명이라 하나하나가 비싸다)
       float a = 255 * plife[i] / pmax[i];
       fill(red(pcol[i]), green(pcol[i]), blue(pcol[i]), a);
       ellipse(px[i], py[i], psize[i], psize[i]);
     }
     noFill();
     for (int i = 0; i < nr; i++) {
+      if (!rdr.visible(rx[i], ry[i])) continue;
       float t = 1 - rlife[i] / 0.6;
       stroke(red(rcol[i]), green(rcol[i]), blue(rcol[i]), 200 * (1 - t));
       strokeWeight(2);

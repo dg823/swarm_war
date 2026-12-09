@@ -43,20 +43,24 @@ class Hud {
       lastRefresh = frameCount;
 
       PGraphics saved = g;                       // 전역 그리기 함수가 버퍼에 그려지도록 g를 잠시 바꾼다
-      beginLayer(topG, 0, 0);
-      drawBar(w, m, player, timeScale, paused);
-      drawModeLine(w, gm, fx);
-      endLayer(topG, saved);
+      try {                                      // 도중에 예외가 나도 화면(g)은 반드시 되돌린다
+        beginLayer(topG, 0, 0);
+        drawBar(w, m, player, timeScale, paused);
+        drawModeLine(w, gm, fx);
+        endLayer(topG, saved);
 
-      if (graphs) {
-        beginLayer(panelG, panelX, BAR_H);
-        drawGraphs(w, player);
-        endLayer(panelG, saved);
+        if (graphs) {
+          beginLayer(panelG, panelX, BAR_H);
+          drawGraphs(w, player);
+          endLayer(panelG, saved);
+        }
+
+        beginLayer(helpG, 0, height - HELP_H);
+        drawHelp();
+        endLayer(helpG, saved);
+      } finally {
+        g = saved;
       }
-
-      beginLayer(helpG, 0, height - HELP_H);
-      drawHelp();
-      endLayer(helpG, saved);
     }
     image(topG, 0, 0);
     if (graphs) image(panelG, panelX, BAR_H);

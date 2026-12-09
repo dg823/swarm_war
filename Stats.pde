@@ -38,8 +38,8 @@ class Stats {
     return k + d > 0 ? k / (float) (k + d) : 0;
   }
 
-  // 생존율 = 현재 개체 수 / (시작 개체 수 + 출생)
+  // 생존율 = 현재 개체 수 / (투입된 개체 수 + 출생). 투입 = 시작 개체 수 + 실행 중에 추가한 개체 (설정 화면의 개체 수 반영)
   float survival(World w, int s) {
-    return w.pop[s] / (float) (INITIAL_PER_SPECIES + w.eco.births[s]);
+    return w.pop[s] / (float) max(1, w.introduced[s] + w.eco.births[s]);
   }
 }

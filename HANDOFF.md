@@ -7,6 +7,7 @@
 | 항목 | 상태 |
 |---|---|
 | **main 브랜치** | V0.5 + FINAL(`ecfe856`) 위에 V0.6~V0.9 **1차 구현**과 F4 수정, Flow Field가 쌓여 있다(`git log` 참고). 아래 표의 최신 상태가 기준이다 |
+| **V1.0 최종 점검 (2026-12-10, 커밋 전)** | 전체 점검 결과는 `docs/FINAL_REPORT.md`. 고친 것: 재시작 시 이전 전장의 병력 지도(`InfluenceMap`)와 지휘관 판단(`lastEff`/`targetSp`)이 남아 같은 시드가 다르게 진행되던 문제(원본 20쌍 중 3쌍 불일치 → 0), 플레이어 공격 명령이 AI 시절 공격 대상을 쓰던 문제, 서로 죽인 개체가 처치 보상을 받던 문제, 생존율이 시작 개체 수 400 고정으로 계산되던 문제(`World.introduced`), 재시작 후 10초 처치·주요 교전·파티클이 남던 문제(`WarView.reset`, `Effects.reset`), 창을 벗어나면 WASD가 눌린 채 남던 문제, 설정 화면이 현재 설정을 모르고 열리던 문제와 시작하자마자 끝나는 설정(0마리 등)을 거부, 설정 화면이 열린 동안 휠 확대. 최적화(결과 동일, 체크섬으로 확인): Boids·먹이 탐색 칸 범위 축소, 중복 통계 계산 제거, 방향 각도 삼각함수 제거, 실행 중 쓰지 않는 `Metrics` 계산 제거, 화면 밖 파티클 생략, 설정 화면·배너 글자 캐시. 새 검증: `SelfTestFinal.pde`(LR1 30분, ST1~ST5, `bal`, `gold`), `run_selftest.ps1 -Hide`. 밸런스 수치는 바꾸지 않았다(8시드 x 10분 측정 결과 멸종 0, 종족 특성 유지) |
 | **V1.0 (최종 전쟁) 일부** | **1차 구현 (2026-11-30, 브랜치 `v1.0-modes-setup`).** ① 모드 정리 : 기존 5개 모드는 지우지 않고 이름을 로드맵에 맞춤(자유→샌드박스, 생존→전멸전, 점령→지역 점령전, 지휘→정복전, 진화 유지) + **생존전(`MODE_TIMED`, 5분 버티기) 추가**. 정복전은 관찰 모드에서도 동작(어느 종족이든 70% 30초). 모드 상수 값은 그대로, 화면/`M` 순서는 `MODE_ORDER`. ② **전장 설정 화면** `Setup.pde`(`SetupMenu`) : 켜면 먼저 뜨고 `O`로 다시 연다. 모드, 지휘 종족, 종족별 시작 개체 수(0~1200, `World.startPop`), 먹이 생성량(15~120), 장애물 on/off → ENTER로 같은 시드의 새 전장. 기본값이면 기존 월드와 같다(T20h). 테스트 T20f~h(`testModesV10`, part2에 포함). **아직 안 한 것: 렌더 최적화·P2D, 장시간 안정성, 최종 밸런스, 종족 특성 조정 UI** |
 | **V0.9 (전장 연출)** | **1차 구현 (2026-11-17).** `WarView.pde` : 전장 분석 5Hz(칸별 우세 종족/이동 방향, 주요 교전 위치·종족, 오아시스 점령, 최근 10초 처치), 추적 카메라 `C`(자유→주요 교전 자동 확대→종족 본대), 오버레이 `V`(우세 지역 색, 전선=우세 종족 경계, 점령 고리), 미니맵(왼쪽 아래, 클릭 이동, 시야 사각형, 종족별 교전/처치/전선/거점), 주요 교전 배너와 맥동 고리, 배율별 표현(전체 보기=방향선+흐름 화살표, 기본=삼각형, x1.6 이상=체력 막대). 테스트 `SelfTestView.pde`(`-Only view`, VW1~VW6 통과, 스크린샷 `shot_view_*.png`). 미니맵/배너 그리기 시간은 T23에 포함되지 않는다 |
 | **V0.8 (전장 효과)** | **1차 구현 (2026-11-17).** `BattleFx.pde` : 투사체(예광, 시각 전용 - 시뮬레이션은 근접전 그대로), 발사/피격 섬광, 공격 방향 불꽃, 사망 충격파(BLUE 이중), 연기, 그을음(90초, 전장이 점점 어두워짐). 종족별 모양 다름. 모두 고정 풀. `EventLog`에 공격자 위치 추가. 테스트 `SelfTestFx.pde`(`-Only fx`, FX1~FX5 통과, 스크린샷 `shot_fx_*.png`). 원거리 종족은 만들지 않았다 |
@@ -25,7 +26,8 @@
 3. 한글 폰트: `swarm_war.pde`의 `createFont("Malgun Gothic", 16)`은 Windows 전용. 다른 OS는 한글이 되는 폰트 이름으로 바꾼다(예: macOS `AppleSDGothicNeo-Regular`).
 4. 실행: Processing에서 `swarm_war.pde`를 열고 Run, 또는 `Processing.exe cli --sketch=<폴더> --run`(Mac/Linux는 `processing cli`).
 5. 빌드만 확인: `Processing.exe cli --sketch=<폴더> --output=<임시폴더> --force --build`
-6. git 사용자: `git config user.name / user.email`(이 저장소 커밋은 `dg823`). 커밋 메시지 끝에 `Co-Authored-By: Claude ... <noreply@anthropic.com>` 를 붙여 왔다.
+6. 실행 파일 만들기(Java 포함): `Processing.exe cli --sketch=<폴더> --output=<저장소 밖 폴더> --force --variant=windows-amd64 --export` → `swarm_war.exe`
+7. git 사용자: `git config user.name / user.email`(이 저장소 커밋은 `dg823`). 커밋 메시지 끝에 `Co-Authored-By: Claude ... <noreply@anthropic.com>` 를 붙여 왔다.
 
 ## 3. 알려진 문제와 wip 브랜치
 **RED로 명령을 내리면 개체 수가 늘기는커녕 무너진다.** 3분 시뮬레이션(RED 지휘, BLUE/GREEN은 AI, 2시드 평균):
@@ -97,7 +99,8 @@
 
 ## 6. 테스트 실행 (`tools/run_selftest.ps1`)
 저장소 파일은 수정하지 않고 임시 복사본에 `SELFTEST=true`를 적용해 Processing CLI로 돌린다. `-Only` 값: `part1`(T1~T13) · `part2`(T15~T24 + 렌더 성능) · `evo`(T14, 약 8분) · `balance` · `duels` · `genetics` · `inv`(T4) · `perf` · `final` · `v05` · `shots`(스크린샷) · `renderprof` · `form`(V0.6) · `tac`(V0.7) · `flow`(Flow Field) · `fx`(V0.8) · `view`(V0.9) · `f4` · `menu`(V1.0 T20f~h + 설정 화면 스크린샷 `shot_menu*.png`).
-**한 번에 10분을 넘기는 실행은 도구가 끊을 수 있으니 part1/part2/evo로 나눈다.** 병렬 실행은 `-Tag`를 다르게 준다. 새 테스트는 `SelfTestFormation.pde`에 만들고 `runSelfTest()`의 `-Only` 분기에 추가한다.
+V1.0 최종 점검에서 추가: `long`(LR1 30분 장시간: 불변식·힙 증가·스텝 시간), `stress`(ST1 급증/급감/멸종, ST2 명령 연타, ST3 설정 화면 연속 재시작, ST4 배속/정지, ST5 재시작 재현성 20쌍), `bal`(8시드 x 10분 밸런스 수치, 판정 없음), `gold`(결과 체크섬 출력: 최적화 전후 비교용), `menu`. `-Hide`를 주면 검증 창을 화면 밖에 띄운다.
+**한 번에 10분을 넘기는 실행은 도구가 끊을 수 있으니 part1/part2/evo로 나눈다.** **검증은 한 번에 하나씩** 돌린다(`--run`이 디버그 포트를 써서 동시에 돌리거나 편집기에서 스케치를 실행 중이면 `bind failed`로 멈춘다). 새 테스트는 `SelfTestFormation.pde`에 만들고 `runSelfTest()`의 `-Only` 분기에 추가한다.
 
 ## 7. 배운 함정 (다시 겪지 않도록)
 - Processing 4 CLI에서 `Random`은 자동 import가 안 된다 → `java.util.Random` 전체 이름.

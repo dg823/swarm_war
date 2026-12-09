@@ -20,6 +20,10 @@ void runSelfTest() {
     else if (SELFTEST_ONLY.equals("fx")) testFx();                   // V0.8 전장 효과 FX1~FX5 (+ 스크린샷)
     else if (SELFTEST_ONLY.equals("view")) testView();               // V0.9 전장 연출 VW1~VW6 (+ 스크린샷)
     else if (SELFTEST_ONLY.equals("menu")) testModesV10();           // V1.0 T20f~h (+ 설정 화면 스크린샷)
+    else if (SELFTEST_ONLY.equals("long")) testLongRun();            // V1.0 LR1 30분 장시간 실행 (약 2~4분)
+    else if (SELFTEST_ONLY.equals("stress")) testStress();           // V1.0 ST1~ST4 극단 상황
+    else if (SELFTEST_ONLY.equals("gold")) printGoldenChecksums();   // 최적화 전후 결과 비교용 체크섬
+    else if (SELFTEST_ONLY.equals("bal")) balanceReport();           // 밸런스 측정 (8시드 x 10분, 약 3~4분)
     else if (SELFTEST_ONLY.equals("part1")) {            // T1~T13 (진화 실험 제외)
       boolean ok = true;
       ok &= testGrid();
@@ -273,12 +277,15 @@ void testPerformance() {
     w.nsGrid = 0;
     w.nsBoids = 0;
     w.nsInt = 0;
+    w.nsEco = 0;
+    w.nsCombat = 0;
     int steps = 300;
     long t0 = System.nanoTime();
     for (int i = 0; i < steps; i++) w.step();
     float total = (System.nanoTime() - t0) / 1000000.0f / steps;
-    println("[INFO] T5 성능 N=" + w.count + " : 스텝 평균 " + nf(total, 1, 2) + "ms (격자 " + nf(w.nsGrid / 1000000.0f / steps, 1, 2)
-      + " / 계산 " + nf(w.nsBoids / 1000000.0f / steps, 1, 2) + " / 적분 " + nf(w.nsInt / 1000000.0f / steps, 1, 2) + ")");
+    println("[INFO] T5 성능 N=" + w.count + " : 스텝 평균 " + nf(total, 1, 2) + "ms (준비 " + nf(w.nsGrid / 1000000.0f / steps, 1, 2)
+      + " / 계산 " + nf(w.nsBoids / 1000000.0f / steps, 1, 2) + " / 적분 " + nf(w.nsInt / 1000000.0f / steps, 1, 2)
+      + " / 생태 " + nf(w.nsEco / 1000000.0f / steps, 1, 2) + " / 전투 처리 " + nf(w.nsCombat / 1000000.0f / steps, 1, 2) + ")");
   }
 }
 
@@ -334,6 +341,7 @@ Agent put(World w, int sp, float x, float y) {
 
 // 한 스텝의 계산만 돌려서 개체 idx의 상태를 읽는다
 int stateOf(World w, int idx) {
+  w.refreshSpeciesStats();                            // World.step()과 같은 순서 (종족 통계와 전투력 먼저)
   w.grid.build(w.pool, w.count);
   w.boids.compute(w);
   return w.pool[idx].state;

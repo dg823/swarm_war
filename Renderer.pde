@@ -129,6 +129,8 @@ class Renderer {
   // 점령 모드의 구역 : 점유한 종족의 색으로 표시
   void drawZones(World w, GameMode gm) {
     for (int z = 0; z < gm.zoneOwner.length; z++) {
+      float zr = gm.ZONE_R;
+      if (w.eco.hotX[z] + zr < vl || w.eco.hotX[z] - zr > vr || w.eco.hotY[z] + zr < vt || w.eco.hotY[z] - zr > vb) continue;
       int o = gm.zoneOwner[z];
       color c = o >= 0 ? w.species[o].col : color(150);
       fill(red(c), green(c), blue(c), o >= 0 ? 26 : 10);
@@ -263,8 +265,8 @@ class Renderer {
       endShape();
     }
 
-    // 막 피해를 입은 개체는 잠깐 하얗게 번쩍인다
-    fill(255, 255, 255, 220);
+    // 막 피해를 입은 개체는 잠깐 하얗게 번쩍인다 (불투명 : 교전이 많을 때 반투명 삼각형 수백 개는 느리다)
+    fill(255);
     beginShape(TRIANGLES);
     for (int i = 0; i < n; i++) {
       Agent o = a[i];

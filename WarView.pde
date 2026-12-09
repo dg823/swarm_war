@@ -40,6 +40,28 @@ class WarView {
   boolean overlay = false;
   int tick;
 
+  // 새 전장 : 이전 전장의 처치 기록과 주요 교전 위치를 지운다 (재시작 직후 10초 처치가 0으로 보이거나
+  // 추적 카메라가 이전 전투 위치로 날아가지 않도록). 카메라 모드와 오버레이 설정은 그대로 둔다.
+  void reset() {
+    for (int s = 0; s < N_SPECIES; s++) {
+      java.util.Arrays.fill(killHist[s], 0);
+      java.util.Arrays.fill(cnt[s], 0);
+      fighting[s] = 0;
+      zonesHeld[s] = 0;
+    }
+    java.util.Arrays.fill(owner, -1);
+    java.util.Arrays.fill(fight, 0);
+    java.util.Arrays.fill(zoneOwner, -1);
+    histHead = 0;
+    lastSampleSec = -1;
+    hotN = 0;
+    hotA = -1;
+    hotB = -1;
+    hotX = WORLD_W / 2;
+    hotY = WORLD_H / 2;
+    tick = 0;
+  }
+
   // ---------- 분석 ----------
 
   void update(World w) {
@@ -362,13 +384,23 @@ class Minimap {
   }
 }
 
-// 주요 교전 배너 (화면 상단 가운데)
+// 주요 교전 배너 (화면 상단 가운데). 내용은 5Hz로만 바뀌므로 문장과 폭은 바뀔 때만 다시 만든다.
+String bannerText = "";
+float bannerW;
+int bannerKey = -1;
+
 void drawBattleBanner(World w, WarView v) {
   if (v.hotN < BIG_BATTLE || v.hotA < 0) return;
-  String t = "주요 교전  " + w.species[v.hotA].name + (v.hotB >= 0 ? " vs " + w.species[v.hotB].name : "") + "  ·  " + v.hotN + "마리";
+  int bk = (v.hotN * 8 + v.hotA + 1) * 8 + v.hotB + 1;
   textSize(15);
   textAlign(CENTER, TOP);
-  float tw = textWidth(t) + 24;
+  if (bk != bannerKey) {
+    bannerKey = bk;
+    bannerText = "주요 교전  " + w.species[v.hotA].name + (v.hotB >= 0 ? " vs " + w.species[v.hotB].name : "") + "  ·  " + v.hotN + "마리";
+    bannerW = textWidth(bannerText) + 24;
+  }
+  String t = bannerText;
+  float tw = bannerW;
   noStroke();
   fill(0, 150);
   rect(width / 2 - tw / 2, 100, tw, 26, 6);

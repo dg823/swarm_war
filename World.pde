@@ -69,6 +69,7 @@ class World {
   float[] homeX = {700, 1700, 1700};     // 종족별 초기 거점
   float[] homeY = {750, 450, 1050};
   int[] startPop = {INITIAL_PER_SPECIES, INITIAL_PER_SPECIES, INITIAL_PER_SPECIES};   // 시작 개체 수 (V1.0 설정 화면)
+  int[] introduced = new int[N_SPECIES];  // 시작 이후 투입된 개체 수 (시작 + setPopulation으로 추가, 생존율 계산용)
 
   World(long seed) {
     for (int i = 0; i < MAX_AGENTS; i++) pool[i] = new Agent();
@@ -115,6 +116,7 @@ class World {
     stats.reset();
     squads.reset();
     tactics.reset();
+    influence.reset();
     placeObstacles(worldObstacles);
     flow.reset();
     for (int s = 0; s < N_SPECIES; s++) cmd[s].reset(homeX[s], homeY[s]);
@@ -124,6 +126,7 @@ class World {
     }
     for (int i = 0; i < count; i++) pool[i].age = rng.nextFloat() * 30;     // 번식 시점이 한꺼번에 몰리지 않게
     countSpecies();
+    for (int s = 0; s < N_SPECIES; s++) introduced[s] = pop[s];
   }
 
   void clear() {
@@ -285,7 +288,8 @@ class World {
     if (a.attackerSp >= 0) {
       kills[a.attackerSp]++;
       Agent k = a.attacker;                        // 처치한 개체는 에너지를 얻는다 (포식)
-      if (eco.enabled && k != null && k.id == a.attackerId) {
+      // 같은 스텝에 서로를 죽인 경우 이미 죽은 개체는 보상을 받지 않는다 (풀 순서에 따라 결과가 달라지지 않도록)
+      if (eco.enabled && k != null && k.alive && k.hp > 0 && k.id == a.attackerId) {
         k.kills++;
         k.energy = min(k.maxEnergy, k.energy + species[k.species].killEnergy);
       }
@@ -363,6 +367,7 @@ class World {
         float r = 80 * sqrt(rng.nextFloat());
         float th = rng.nextFloat() * TWO_PI;
         if (spawn(s, px + cos(th) * r, py + sin(th) * r) == null) break;
+        introduced[s]++;
       }
     } else if (target < cur) {
       int toRemove = cur - target;
@@ -392,7 +397,9 @@ class World {
       tactics.update(this);         // 분대 역할: 집중/돌파/측면/포위/후퇴/재집결/방어
       nsTac += System.nanoTime() - ts;
     }
+    ts = System.nanoTime();
     eco.begin(this);                // 먹이 생성(일정한 양) + 먹이 격자
+    long te = System.nanoTime() - ts;
     grid.build(pool, count);
     long t1 = System.nanoTime();
     boids.compute(this);            // Boids + 전투 + 채집 (이웃 순회 한 번)
@@ -400,16 +407,19 @@ class World {
     boids.integrate(this);
     long t3 = System.nanoTime();
     eco.update(this);               // 먹기, 유지비, 굶주림
+    long tc = System.nanoTime();
     combat.resolve(this);           // 피해 적용, 사망 (시체는 먹이가 된다)
+    long tr = System.nanoTime();
     eco.reproduce(this);            // 번식
     eco.end();                      // 먹힌 먹이 정리
     long t4 = System.nanoTime();
     stepCount++;
     if (stepCount % 60 == 0) stats.sample(this);                 // 1초마다 그래프용 통계 기록
-    nsGrid += t1 - t0;
+    nsGrid += t1 - t0 - te;         // 준비 : 종족 통계, 지휘관, 분대, 전술, 공간 격자 (분대/전술은 nsSquad/nsTac에도 따로)
     nsBoids += t2 - t1;
     nsInt += t3 - t2;
-    nsCombat += t4 - t3;
+    nsCombat += tr - tc;            // 피해 적용과 사망 처리
+    nsEco += te + (tc - t3) + (t4 - tr);   // 먹이 생성, 먹기·유지비, 번식, 먹이 정리
     stepMs = stepMs * 0.95 + ((t4 - t0) / 1000000.0f) * 0.05;
   }
 

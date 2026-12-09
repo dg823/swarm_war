@@ -10,8 +10,10 @@
 #   .\tools\run_selftest.ps1 -Only perf         # 렌더 성능만 (best-of-5)
 #   .\tools\run_selftest.ps1 -Only balance      # 4분 생태계 균형
 #   .\tools\run_selftest.ps1                    # 전부 (10분 넘게 걸린다)
+#   .\tools\run_selftest.ps1 -Only part1 -Hide  # 검증 창을 화면 밖에 띄운다 (다른 작업을 하면서 돌릴 때)
 #
-# -Only 값: part1, part2, evo, noevo, balance, duels, genetics, inv, perf, final, v05, shots, renderprof, dbg, form, f4, tac, flow, fx, view, menu
+# -Only 값: part1, part2, evo, noevo, balance, duels, genetics, inv, perf, final, v05, shots, renderprof, dbg, form, f4, tac, flow, fx, view, menu,
+#           long(30분 장시간), stress(극단 상황 ST1~ST5), bal(밸런스 측정), gold(결과 체크섬)
 #           (빈 값이면 전체. 스크린샷 shot_*.png 은 임시 폴더에 저장된다)
 #
 # 주의
@@ -24,7 +26,8 @@ param(
   [string]$Tag = "run",
   [string]$Processing = "C:\Program Files\Processing\Processing.exe",
   [string]$Sketch = ((Get-Item -LiteralPath (Join-Path $PSScriptRoot "..")).FullName),
-  [string]$WorkRoot = (Join-Path $env:TEMP "swarm_war_selftest")
+  [string]$WorkRoot = (Join-Path $env:TEMP "swarm_war_selftest"),
+  [switch]$Hide                       # 검증 창을 화면 밖에 띄운다 (작업을 방해하지 않도록. 결과와 스크린샷은 같다)
 )
 
 $ErrorActionPreference = "Continue"
@@ -42,6 +45,13 @@ $t = [System.IO.File]::ReadAllText($cfg)
 $t = $t.Replace("final boolean SELFTEST = false;", "final boolean SELFTEST = true;")
 if ($Only -ne "") { $t = $t.Replace('final String SELFTEST_ONLY = "";', 'final String SELFTEST_ONLY = "' + $Only + '";') }
 [System.IO.File]::WriteAllText($cfg, $t, (New-Object System.Text.UTF8Encoding($false)))
+
+if ($Hide) {                          # 복사본의 setup()에서 창 위치만 화면 밖으로 옮긴다
+  $main = Join-Path $dst "swarm_war.pde"
+  $m = [System.IO.File]::ReadAllText($main)
+  $m = $m.Replace('surface.setTitle("SWARM WAR");', 'surface.setTitle("SWARM WAR"); surface.setLocation(-5000, -5000);')
+  [System.IO.File]::WriteAllText($main, $m, (New-Object System.Text.UTF8Encoding($false)))
+}
 
 $out = Join-Path $work "out"
 & $Processing cli --sketch="$dst" --output="$out" --force --run 2>&1 |

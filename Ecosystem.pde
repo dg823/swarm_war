@@ -71,12 +71,13 @@ class FoodField {
   }
 
   // 반경 r(<= CELL) 안에서 가장 가까운 (먹히지 않은) 먹이. 없으면 -1. 거리^2는 nearD2.
+  // 반경이 닿는 칸만 본다 (3x3 전부가 아니라). 순회 순서는 같아서 결과도 같다.
   int nearest(float px, float py, float r) {
-    int cx = cellX(px), cy = cellY(py);
     float best = r * r;
     int bi = -1;
-    for (int gy = max(0, cy - 1); gy <= min(rows - 1, cy + 1); gy++) {
-      for (int gx = max(0, cx - 1); gx <= min(cols - 1, cx + 1); gx++) {
+    int y0 = cellY(py - r), y1 = cellY(py + r), x0 = cellX(px - r), x1 = cellX(px + r);
+    for (int gy = y0; gy <= y1; gy++) {
+      for (int gx = x0; gx <= x1; gx++) {
         int c = gy * cols + gx;
         for (int k = cellStart[c]; k < cellStart[c + 1]; k++) {
           int j = order[k];
@@ -190,14 +191,13 @@ class Ecosystem {
     me.eatIdx = -1;
     if (!enabled || me.energy >= me.maxEnergy * 0.98) return;
 
-    int f = food.nearest(me.x, me.y, me.perception);
-    if (f >= 0) {
-      float er = s.size * 0.8 + 5;
-      if (food.nearD2 <= er * er) me.eatIdx = f;
-    }
+    // 먹이를 찾아 움직일 개체만 감지 반경 전체를 본다. 나머지는 발밑(먹는 거리)만 보면 결과가 같다.
+    float er = s.size * 0.8 + 5;
+    boolean seek = (me.state == AS_FLOCK || me.state == AS_REGROUP) && me.energy < s.hungerThr * me.maxEnergy;
+    int f = food.nearest(me.x, me.y, seek ? me.perception : er * 1.001);
+    if (f >= 0 && food.nearD2 <= er * er) me.eatIdx = f;
 
-    if (me.state != AS_FLOCK && me.state != AS_REGROUP) return;
-    if (me.energy >= s.hungerThr * me.maxEnergy) return;
+    if (!seek) return;
 
     float hunger = 1 - me.energy / me.maxEnergy;
     BoidsSystem b = w.boids;

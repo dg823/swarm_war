@@ -31,12 +31,8 @@ class BoidsSystem {
     int n = w.count;
     SpatialGrid g = w.grid;
 
-    w.refreshSpeciesStats();
-    for (int i = 0; i < n; i++) {
-      Agent o = a[i];
-      Species s = w.species[o.species];
-      o.power = (o.atk / s.attackCd) * o.hp * (1 + o.def / 100.0);
-    }
+    // 종족 통계와 개체 전투력(power)은 World.step() 첫머리의 refreshSpeciesStats()가 이미 계산했다.
+    // (그 뒤 이 스텝에서 위치·체력·능력치가 바뀌지 않으므로 여기서 다시 계산하지 않는다)
     w.combatAgents = 0;
     w.forceSat = 0;
 
@@ -64,9 +60,11 @@ class BoidsSystem {
       Agent bestMate = null;
       float bestMateE = 0;
 
-      int cx = g.cellX(me.x), cy = g.cellY(me.y);
-      for (int gy = max(0, cy - 1); gy <= min(g.rows - 1, cy + 1); gy++) {
-        for (int gx = max(0, cx - 1); gx <= min(g.cols - 1, cx + 1); gx++) {
+      // supR(가장 큰 반경, <= CELL)이 닿는 칸만 순회한다. 3x3 중 닿지 않는 칸에는 반경 안의 개체가 없고,
+      // 순회 순서는 그대로라 이웃 수 상한(NEIGHBOR_CAP)까지 포함해 결과가 같다.
+      int y0 = g.cellY(me.y - supR), y1 = g.cellY(me.y + supR), x0 = g.cellX(me.x - supR), x1 = g.cellX(me.x + supR);
+      for (int gy = y0; gy <= y1; gy++) {
+        for (int gx = x0; gx <= x1; gx++) {
           int c = gy * g.cols + gx;
           int end = g.cellStart[c + 1];
           for (int k = g.cellStart[c]; k < end; k++) {
@@ -277,9 +275,13 @@ class BoidsSystem {
       me.y += me.vy * DT;
 
       // 그리는 방향은 속도 방향을 부드럽게 따라간다 (갑자기 뒤집히지 않도록)
+      // (화면 전용 값. 각도 차이를 -PI~PI로 접을 때 sin/cos/atan2 대신 더하기로 접어 개체당 삼각함수 3번을 줄였다)
       float diff = atan2(me.vy, me.vx) - me.heading;
-      diff = atan2(sin(diff), cos(diff));
+      if (diff > PI) diff -= TWO_PI;
+      else if (diff < -PI) diff += TWO_PI;
       me.heading += diff * 0.25;
+      if (me.heading > PI) me.heading -= TWO_PI;
+      else if (me.heading < -PI) me.heading += TWO_PI;
 
       // 장애물 안으로 들어갔으면 가장자리로 밀어내고 안쪽 속도 성분을 없앤다
       for (int o = 0; o < w.nObs; o++) {
