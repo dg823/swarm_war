@@ -2,22 +2,24 @@
 
 사운드와 영상은 GPT(또는 다른 생성 도구)로 만들어 스케치의 `data` 폴더에 넣습니다.
 **파일 이름과 형식만 맞으면** 코드는 고칠 필요가 없습니다. 없는 파일은 건너뛰므로 일부만 넣어도 실행됩니다.
+라이브러리 없이 재생하므로 **사운드는 WAV**, **영상은 프레임 그림 폴더**로 넣습니다 (아래 '영상을 프레임 그림으로').
 
 ```
 swarm_war/
   swarm_war.pde
   ...
   data/
-    bgm_menu.mp3      bgm_battle.mp3
+    bgm_menu.wav      bgm_battle.wav
     sfx_clash.wav     sfx_death.wav     sfx_command.wav
     sfx_alert.wav     sfx_victory.wav   sfx_defeat.wav
-    intro.mp4         victory.mp4
+    intro/0001.jpg 0002.jpg ...      (인트로 영상의 프레임 그림, 초당 20장)
+    victory/0001.jpg 0002.jpg ...    (승리 영상의 프레임 그림)
     ground.png        (선택, 없으면 noise 지형)
 ```
 
-- 사운드는 `.mp3`, `.wav` 둘 다 됩니다 (이름만 같으면 확장자는 상관없음). 효과음은 짧으니 `.wav`를 권합니다.
-- 영상은 **H.264 `.mp4`** (또는 `.mov`). 영상의 소리는 쓰지 않으니 없어도 됩니다.
-- 폴더와 파일 이름은 **영문**이어야 합니다 (Video 라이브러리는 한글 경로를 못 읽습니다).
+- 사운드는 **`.wav`(16bit PCM)** 만 됩니다. Java 기본 사운드 기능은 MP3를 읽지 못하므로, MP3로 받았으면 WAV로 바꿉니다 (`ffmpeg -i a.mp3 a.wav`). 배경 음악도 WAV라야 반복할 때 틈이 생기지 않습니다.
+- 영상은 MP4나 GIF로 받은 뒤 **프레임 그림 폴더**로 바꿉니다. 영상의 소리는 쓰지 않습니다.
+- 폴더와 파일 이름은 영문으로 씁니다.
 - 생성 도구가 정확한 길이·형식을 못 맞추면, 길게 만든 뒤 잘라서 쓰거나 변환 도구로 바꾸면 됩니다.
 
 ## 공통 분위기 (모든 프롬프트 앞에 붙여도 좋음)
@@ -30,7 +32,7 @@ swarm_war/
 
 ## 1. 배경 음악
 
-### `bgm_menu.mp3` — 설정 화면 (전투 전 대기)
+### `bgm_menu.wav` — 설정 화면 (전투 전 대기)
 
 ```
 Create a seamless looping background music track for the setup screen of a sci-fi swarm war simulation game.
@@ -38,10 +40,10 @@ Mood: calm but ominous, the quiet before a large battle; dark ambient synth pads
 distant metallic textures, sparse soft arpeggio. Tempo about 80 BPM, key D minor.
 Length 60-90 seconds, the end must loop back into the start without a gap or a fade.
 No vocals, no lyrics, no sudden hits. Leave headroom (peak around -3 dBFS) because sound effects play on top.
-Export as MP3, 44.1 kHz stereo, 192 kbps or higher.
+Export as WAV, 44.1 kHz, 16-bit stereo.
 ```
 
-### `bgm_battle.mp3` — 전투 중 (교전이 많을수록 코드가 볼륨을 올린다)
+### `bgm_battle.wav` — 전투 중 (교전이 많을수록 코드가 볼륨을 올린다)
 
 ```
 Create a seamless looping battle music track for a top-down sci-fi swarm war simulation where thousands of
@@ -51,7 +53,7 @@ rising tension without a big climax so it can loop for minutes.
 Tempo about 120 BPM, key D minor (same key as the menu track).
 Length 90-120 seconds, the end must loop seamlessly into the start (no fade in/out).
 Keep the dynamics fairly even; the game changes the volume itself depending on battle intensity.
-No vocals or lyrics. Peak around -3 dBFS. Export as MP3, 44.1 kHz stereo, 192 kbps or higher.
+No vocals or lyrics. Peak around -3 dBFS. Export as WAV, 44.1 kHz, 16-bit stereo.
 ```
 
 ## 2. 효과음 (짧고 자주 겹치므로 가볍고 깔끔하게)
@@ -105,7 +107,7 @@ Stereo, 44.1 kHz, 16-bit WAV, normalized to -3 dBFS.
 
 ## 3. 영상
 
-### `intro.mp4` — 설정 화면 뒤에 반복 재생 (위에 메뉴 글자가 올라간다)
+### `intro` — 시작 인트로, 설정 화면 뒤 반복 재생 (받은 뒤 프레임 그림으로)
 
 ```
 A seamless looping 15-second background video for the setup screen of a sci-fi swarm war simulation.
@@ -118,7 +120,7 @@ because white menu text is drawn on top. No text, no logos, no people, no UI.
 1920x1080, 30 fps, H.264 MP4, no audio. The last frame must match the first frame so it loops seamlessly.
 ```
 
-### `victory.mp4` — 결과 화면에 한 번 재생 (코드가 승리 종족 색으로 물들여 '더하기'로 합성)
+### `victory` — 결과 화면에 한 번 재생 (코드가 승리 종족 색으로 물들여 '더하기'로 합성, 받은 뒤 프레임 그림으로)
 
 ```
 A 6-second celebratory light effect video on a PURE BLACK background, for compositing with additive blending.
@@ -142,24 +144,31 @@ Neutral gray tones, even lighting with no strong shadows or highlights, no objec
 Aspect ratio 16:10, at least 1600x1000 pixels, PNG.
 ```
 
-## 영상이 GIF로 나왔을 때
+## 영상을 프레임 그림으로
 
-Video 라이브러리는 GIF를 재생하지 못하므로 MP4로 바꿉니다. GPT가 만든 GIF는 초당 1~2장이라 그대로 바꾸면 뚝뚝 끊기므로,
-ffmpeg의 움직임 보간(`minterpolate`)으로 사이 프레임을 만들어 30fps로 만듭니다. 현재 `data/`의 두 영상이 이렇게 만든 것입니다.
+라이브러리 없이 재생하기 위해 영상을 `data/intro/`, `data/victory/` 폴더의 JPG 그림으로 바꿔 넣습니다 (이름 순서로 초당 20장).
+ffmpeg가 있으면 한 줄이면 됩니다. 1280x720이면 화질과 읽는 속도가 알맞습니다.
 
 ```
-# 인트로 : 프레임 간격 0.8초 GIF -> 30fps. 처음 프레임을 끝에 한 번 더 붙여(목록 파일) 반복 이음새까지 보간한다
-ffmpeg -f concat -safe 0 -i intro_list.txt -vf "fps=1.25,minterpolate=fps=30:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1,trim=duration=12.8,setpts=PTS-STARTPTS,format=yuv420p" -an -c:v libx264 -preset veryfast -crf 20 -movflags +faststart intro.mp4
-
-# 승리 : 0.7초 간격 GIF -> 30fps, 거의 검은 부분은 완전한 검정으로, 1920x1080
-ffmpeg -f concat -safe 0 -i victory_list.txt -vf "fps=10/7,minterpolate=fps=30:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1,lutrgb=r='max(0,(val-10)*255/245)':g='max(0,(val-10)*255/245)':b='max(0,(val-10)*255/245)',scale=1920:-2:flags=lanczos,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:black,format=yuv420p" -an -c:v libx264 -preset veryfast -crf 18 -movflags +faststart victory.mp4
+# MP4로 받았을 때
+ffmpeg -i intro.mp4   -vf "fps=20,scale=1280:720" -q:v 4 data/intro/%04d.jpg
+ffmpeg -i victory.mp4 -vf "fps=20,scale=1280:720" -q:v 4 data/victory/%04d.jpg
 ```
 
-목록 파일(`intro_list.txt`)은 GIF를 `ffmpeg -i intro.gif -vsync 0 ifr/%02d.png`로 풀어 놓은 프레임을 `file 'ifr/01.png'` / `duration 0.8` 순서로 적은 것입니다.
+GPT가 GIF로 주면 초당 1~2장이라 그대로는 뚝뚝 끊깁니다. 지금 `data/`의 영상은 움직임 보간(`minterpolate`)으로 사이 프레임을 만든 뒤 위 명령으로 바꾼 것입니다.
+
+```
+# GIF -> 사이 프레임을 만들어 부드럽게 (예 : 0.8초 간격 GIF)
+ffmpeg -i intro.gif -vf "fps=1.25,minterpolate=fps=20:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1,scale=1280:720" -q:v 4 data/intro/%04d.jpg
+# 승리 영상은 거의 검은 부분을 완전한 검정으로 (더하기 합성에서 뿌옇게 되지 않게)
+ffmpeg -i victory.gif -vf "fps=10/7,minterpolate=fps=20:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1,lutrgb=r='max(0,(val-10)*255/245)':g='max(0,(val-10)*255/245)':b='max(0,(val-10)*255/245)',scale=1280:720" -q:v 4 data/victory/%04d.jpg
+```
+
+인트로를 매끄럽게 반복하려면 마지막 그림이 첫 그림과 비슷해야 합니다 (지금 인트로는 마지막→처음 전환까지 보간해 두었습니다).
 
 ## 넣은 뒤 확인
 
-1. Processing에서 실행 → 설정 화면 뒤에 인트로 영상, 메뉴 음악이 나오면 성공.
+1. Processing에서 실행 → 인트로 영상이 전체 화면으로 나오고 메뉴 음악이 들리면 성공. 설정 화면 아래 상태 줄에 `영상 2/2 · 사운드 8/8`이 나옵니다.
 2. 전투 중 화면 오른쪽 위 **음향 스코프**에 파형이 보이고 "BGM 전투"로 바뀝니다 (가로 1400px 이상 화면).
 3. `U`로 소리를 끄고 켤 수 있고, 켤 때 나오는 안내에 읽은 사운드 파일 수(예: `사운드 8/8`)가 나옵니다.
-4. 결과 화면(승패가 나는 모드)에서 승리 영상이 종족 색으로 합성되면 성공.
+4. 결과 화면(승패가 나는 모드, 샌드박스 제외)에서 승리 영상이 종족 색으로 합성되면 성공.

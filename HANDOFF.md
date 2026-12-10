@@ -6,6 +6,7 @@
 ## 1. 지금 어디까지 왔나
 | 항목 | 상태 |
 |---|---|
+| **라이브러리 없는 재생 (2026-12-10, `course-media`)** | 사용자 PC에서 Video 라이브러리 설치(“Could not copy library”)와 영상 재생이 안 되어, **설치 없이 돌도록** 바꿨다. 영상 = `data/intro/`, `data/victory/` 프레임 JPG(1280x720, 초당 20장)를 `FrameVideo`가 `requestImage`로 8장 앞까지 미리 읽어 보여 줌(MP4는 지움). 소리 = Minim 대신 `javax.sound` Clip(WAV만, 효과음은 Clip 여러 개를 돌려 겹침, 스코프는 PCM 값을 직접 읽음). 웹캠 손전등은 Video 라이브러리가 꼭 필요해 `extras/Webcam.pde`(선택)로 빼고, 스케치에 있으면 `makeWebcam()`이 이름으로 찾아 씀(없으면 `NoWebcam` 안내). core + PDF만으로 컴파일 확인, MD7(프레임 영상 순서·끝·메모리), MD8(WAV 읽기·MP3 안내) 추가 |
 | **수업 내용 반영 : 미디어·연출 (2026-12-10, 브랜치 `course-media`)** | 수업 CH1~CH17을 전쟁 시뮬레이션에 맞게 반영(장별 대응 `docs/COURSE_MAP.md`). 새 파일 `Terrain`(noise 등고선 지형 `Y`, 전투 열지도 `K`, noise 바위), `Sound`(Minim : 메뉴/전투 음악·효과음·경보·승패, 음향 스코프, `U`), `Cinema`(Video : 인트로/승리 영상, 웹캠 손전등 지휘 `]`), `Typo`(종족 문장, 제목 애니메이션, 전투 개시 알림, 결과 화면), `Output`(`P` 스크린샷, `I` 프레임 녹화, `J` 전장 PDF), `SelfTestMedia`(`-Only media`, MD1~MD6). 설정 화면 마우스 조작(롤오버·클릭·휠), 가운데 드래그 이동. **라이브러리 Minim, Video 필요.** 미디어 파일은 `data/`에 넣고 없으면 건너뜀(GPT 프롬프트 `docs/MEDIA_PROMPTS.md`). 모두 화면 전용 : `gold` 체크섬 6개 그대로, MD2 확인. 지형/영상은 Java2D 확대 그리기가 느려서(1080p 약 90ms) 화면 `pixels[]`에 직접 복사(지형 약 1.5ms). **시작 인트로(`Opening`)** : 켜면 `intro.mp4`를 전체 화면으로 보여 주고 제목 글자 모션, 끝나거나 아무 키면 설정 화면. 5초 동안 영상 화면을 못 받으면 이유를 남기고 설정 화면으로 간다. 설정 화면 아래에 미디어 상태 줄(영상·사운드 읽은 수, 문제 이유). **GPT로 만든 미디어 파일을 `data/`에 넣었다**(WAV 8개, GIF를 움직임 보간으로 바꾼 `intro.mp4`·`victory.mp4`, 약 36MB). 영상은 실제 GStreamer로 재생해 설정 화면 배경과 결과 화면 합성(종족 색)을 확인했다. 소리는 이 검증 환경에 오디오 장치가 없어 들어 보지 못했고, 웹캠도 확인하지 못했다 |
 | **main 브랜치** | V0.5 + FINAL(`ecfe856`) 위에 V0.6~V0.9 **1차 구현**과 F4 수정, Flow Field가 쌓여 있다(`git log` 참고). 아래 표의 최신 상태가 기준이다 |
 | **전체 화면·축소 (2026-12-10)** | 게임은 `fullScreen()`으로 실행(테스트 `SELFTEST`일 때만 1200x800). 시작할 때와 `Home` 키로 위 상태 바·오른쪽 그래프·아래 도움말을 피한 빈 영역에 맵 전체를 맞춘다(`fitToFreeArea`, `Camera.fitInto`). 휠 축소 한도를 맵이 꽉 차는 배율의 0.6배(`Camera.ZOOM_OUT`)로 넓혔고, 맵이 화면보다 작아도 맵 전체가 화면 안에 남게 이동을 제한한다. 아래 도움말 바 40→48px(글자 잘림 수정). T15c 기준을 새 축소 한도(최소 배율 = `minZoom * ZOOM_OUT`)로 바꿨다 |
@@ -117,7 +118,9 @@ V1.0 최종 점검에서 추가: `long`(LR1 30분 장시간: 불변식·힙 증�
 - `mouseWheel`은 `processing.event.MouseEvent` 전체 이름.
 - **Java2D에서 큰 이미지를 늘리거나 줄여 그리면(`image(img, x, y, w, h)`) 화면 전체 기준 수십~90ms**가 걸린다. 같은 크기 복사는 약 3ms, 화면 `pixels[]`에 직접 쓰면 약 1.5ms. 지형·영상·결과 화면은 그래서 픽셀 복사(`Terrain.drawScreen`, `Cinema.coverBlit`).
 - `colorMode(HSB, 360, ...)` 상태에서 `red()/green()/blue()`는 0~255가 아니라 **지금 색 모드의 범위(0~360)**로 돌려준다 → 비트 연산 `(c >> 16) & 255`로 꺼낸다 (MD1이 잡음).
-- Video 라이브러리 : 재생 전에 `jump(0)`을 부르면 "Seek operation failed" → 처음은 `play()`만, 두 번째부터 `play()` 뒤 `jump(0)`.
+- Processing은 **import한 라이브러리만** 실행 경로에 넣는다 → 라이브러리를 '있으면 쓰기'로 만들 수 없다(이름으로 찾기도 안 됨). 그래서 웹캠은 별도 파일(`extras/Webcam.pde`)로 빼서, 그 파일이 스케치에 있을 때만 import가 생기게 했다.
+- `requestImage()`는 width/height를 pixels보다 먼저 채운다 → 쓰기 전에 `pixels != null`까지 확인 (`FrameVideo.usable`).
+- `javax.sound`는 MP3를 못 읽는다 → 소리는 WAV.
 - 검증이 두 번 이상 "진짜 버그"를 잡았다: AI의 0스텝 결정이 초기화 안 된 통계를 봄, 유전자로 속도 범위가 바뀐 뒤 범위 밖 초기 속도로 태어남. 새 시스템도 **같은 불변식 테스트(T4, T22e)** 를 통과시킬 것.
 
 ## 8. 작업 약속

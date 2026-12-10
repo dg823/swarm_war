@@ -15,8 +15,9 @@
 //        미디어 : Y 지형, K 전투 열지도, U 소리, ] 손전등 지휘(웹캠), P 스크린샷, I 녹화, J 전장 PDF
 //                 가운데 버튼 드래그(관찰 모드는 오른쪽 버튼도) 화면 이동, 설정 화면은 마우스로도 조작
 //
-// 미디어 파일(음악, 효과음, 영상)은 data 폴더에 둔다 (docs/MEDIA_PROMPTS.md). 없어도 실행된다.
-// 필요한 라이브러리 : Minim, Video Library for Processing 4 (스케치 -> 라이브러리 가져오기 -> 라이브러리 추가)
+// 미디어 파일(음악·효과음 WAV, 영상 프레임 그림)은 data 폴더에 둔다 (docs/MEDIA_PROMPTS.md). 없어도 실행된다.
+// 따로 설치할 라이브러리는 없다 (영상은 이미지 시퀀스, 소리는 Java 기본 javax.sound, PDF는 Processing 기본).
+// 손전등 지휘만 선택 기능 : Video 라이브러리를 설치하고 extras/Webcam.pde 를 이 폴더로 옮기면 켜진다.
 // 수업 내용과 코드의 대응은 docs/COURSE_MAP.md 에 정리했다.
 //
 // 켜면 전장 설정 화면이 먼저 뜬다(뒤에서는 기본 전장이 관찰 모드로 돌아간다). 지휘는 관찰자가 개입하는 보조 기능이며,
@@ -38,13 +39,13 @@ DecisionLog dlog = new DecisionLog();   // 관찰 도구 : 전략/전술/분대 
 Inspector insp = new Inspector();       // 관찰 도구 : 개체 선택 정보 (클릭)
 LogPanel logPanel = new LogPanel();
 Terrain terrain;                    // 지형, 전투 열지도, 바위 (setup에서 만든다 : color()/colorMode()를 쓰기 때문)
-SoundSystem snd = new SoundSystem();   // 음악, 효과음, 음향 스코프 (Minim)
+SoundSystem snd = new SoundSystem();   // 음악, 효과음, 음향 스코프 (Java 기본 javax.sound, 라이브러리 없음)
 Cinema cinema = new Cinema();       // 인트로/승리 영상 (Video)
-Webcam webcam = new Webcam();       // 손전등 지휘 (Video Capture)
+WebcamPort webcam;                  // 손전등 지휘 (선택 : extras/Webcam.pde + Video 라이브러리, 없으면 안내만)
 Recorder rec = new Recorder();      // 스크린샷, 녹화, PDF
 Announcer announcer = new Announcer();
 Finale finale = new Finale();
-Opening opening = new Opening();    // 시작 인트로 (intro.mp4를 전체 화면으로)
+Opening opening = new Opening();    // 시작 인트로 (data/intro/ 프레임 그림을 전체 화면으로)
 boolean shiftDown;
 
 int player = -1;                    // 플레이어가 지휘하는 종족 (-1 = 관찰 모드, 모두 AI)
@@ -68,6 +69,7 @@ void setup() {
   textFont(uiFont);
   terrain = new Terrain();
   buildEmblems();
+  webcam = makeWebcam();
 
   world = new World(DEFAULT_SEED);
   world.setPlayer(player);

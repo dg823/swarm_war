@@ -104,10 +104,10 @@ boolean testMedia() {
   try {
     SoundSystem s = new SoundSystem();
     Cinema c = new Cinema();
-    Webcam wc = new Webcam();
+    WebcamPort wc = makeWebcam();               // extras/Webcam.pde 가 없으므로 NoWebcam
     GameMode g2 = new GameMode();
     g2.reset(world);
-    boolean nulls = s.findData("no_such_sound_file") == null && c.open(this, "no_such_movie_file") == null;
+    boolean nulls = s.findData("no_such_sound_file") == null && c.openSeq("no_such_movie_file") == null;
     s.command();
     s.update(world, cam, view, g2, -1, false);
     s.drawScope(10, 10, 190, 50);
@@ -119,8 +119,10 @@ boolean testMedia() {
     c.stopVictory();
     wc.update(world, cam, view, -1);
     wc.draw(cam, 10, 10);
-    boolean ok = nulls && !bg && s.level() == 0 && !wc.on;
-    report("MD4 미디어 없음", ok, "없는 파일 -> null " + nulls + ", 인트로 배경 " + bg + ", 음량 " + s.level() + ", 카메라 " + wc.on);
+    boolean noCam = wc instanceof NoWebcam;
+    wc.toggle(this);
+    boolean ok = nulls && !bg && s.level() == 0 && noCam;
+    report("MD4 미디어 없음", ok, "없는 파일 -> null " + nulls + ", 인트로 배경 " + bg + ", 음량 " + s.level() + ", 웹캠 " + (noCam ? "선택 파일 없음(안내만)" : "있음"));
     pass &= ok;
   }
   catch (Throwable e) {
@@ -148,6 +150,89 @@ boolean testMedia() {
   }
   catch (Throwable e) {
     report("MD5 출력", false, "예외 " + e);
+    e.printStackTrace();
+    pass = false;
+  }
+
+  // MD7 프레임 그림 영상 : 그림 12장을 초당 20장으로 차례대로 보여 주고(뒤로 가지 않음), 한 번 재생이면 끝나며,
+  //                       반복 재생에서 들고 있는 그림 수가 미리 읽기 범위를 넘지 않는다 (메모리)
+  try {
+    File d = new File(dataPath("md_seq"));
+    d.mkdirs();
+    for (int i = 0; i < 40; i++) {
+      PImage im = createImage(64, 36, RGB);
+      im.loadPixels();
+      java.util.Arrays.fill(im.pixels, color(i * 6, 50, 200));   // 빨강 값에 그림 번호를 넣는다
+      im.updatePixels();
+      im.save(dataPath("md_seq/" + nf(i + 1, 4) + ".png"));
+    }
+    FrameVideo v = new FrameVideo();
+    boolean opened = v.open("md_seq");
+    v.preload(v.KEEP_FIRST);
+    v.restart(false);
+    int lastIdx = -1, distinct = 0;
+    boolean backwards = false;
+    int t0 = millis();
+    while (!v.ended && millis() - t0 < 5000) {
+      PImage f = v.update();
+      if (v.usable(f)) {
+        int idx = round(red(f.pixels[0]) / 6);
+        if (idx < lastIdx) backwards = true;
+        if (idx != lastIdx) distinct++;
+        lastIdx = idx;
+      }
+      delay(10);
+    }
+    float took = (millis() - t0) / 1000.0;
+    v.restart(true);                                    // 반복 재생 3초 : 들고 있는 그림 수 확인
+    int maxHeld = 0;
+    t0 = millis();
+    while (millis() - t0 < 3000) {
+      v.update();
+      int held = 0;
+      for (PImage p : v.slot) if (p != null) held++;
+      maxHeld = max(maxHeld, held);
+      delay(10);
+    }
+    boolean ok = opened && v.frames() == 40 && !backwards && distinct >= 20 && lastIdx >= 36 && v.ended == false && took > 1.8 && took < 2.6
+      && maxHeld <= v.AHEAD + v.KEEP_FIRST + 2;
+    report("MD7 프레임 영상", ok, "40장 한 번 재생 " + nf(took, 1, 2) + "초 (기대 2.0), 보여 준 그림 " + distinct + "장, 마지막 " + lastIdx
+      + (backwards ? ", 뒤로 감!" : ", 순서 맞음") + ", 반복 중 들고 있는 그림 최대 " + maxHeld + "장 (<= " + (v.AHEAD + v.KEEP_FIRST + 2) + ")");
+    pass &= ok;
+  }
+  catch (Exception e) {
+    report("MD7 프레임 영상", false, "예외 " + e);
+    e.printStackTrace();
+    pass = false;
+  }
+
+  // MD8 사운드 (라이브러리 없이) : WAV를 Java 기본 기능으로 읽어 파형용 값으로 바꾼다 (왼 1000, 오른 3000 -> 평균 2000).
+  //                             MP3만 있으면 읽지 않고 WAV로 바꾸라는 안내를 남긴다
+  try {
+    int n = 4410;
+    byte[] b = new byte[n * 4];
+    for (int i = 0; i < n; i++) {
+      b[i * 4] = (byte) (1000 & 255);
+      b[i * 4 + 1] = (byte) (1000 >> 8);
+      b[i * 4 + 2] = (byte) (3000 & 255);
+      b[i * 4 + 3] = (byte) (3000 >> 8);
+    }
+    AudioFormat fmt = new AudioFormat(44100, 16, 2, true, false);
+    File wav = new File(dataPath("md_tone.wav"));
+    AudioSystem.write(new AudioInputStream(new java.io.ByteArrayInputStream(b), fmt, n), AudioFileFormat.Type.WAVE, wav);
+    AudioInputStream in = AudioSystem.getAudioInputStream(wav);
+    short[] mono = pcmToMono(in.getFormat(), in.readAllBytes());
+    in.close();
+    saveBytes(dataPath("md_only.mp3"), new byte[16]);
+    SoundSystem s = new SoundSystem();
+    boolean mp3Skipped = s.findData("md_only") == null && s.lastError.indexOf("WAV") >= 0;
+    boolean wavFound = "md_tone.wav".equals(s.findData("md_tone"));
+    boolean ok = mono.length == n && mono[0] == 2000 && mono[n - 1] == 2000 && mp3Skipped && wavFound;
+    report("MD8 사운드 읽기", ok, "소리 값 " + mono.length + "개, 첫 값 " + (mono.length > 0 ? mono[0] : -1) + " (기대 2000), MP3 안내 " + mp3Skipped + ", WAV 찾기 " + wavFound);
+    pass &= ok;
+  }
+  catch (Exception e) {
+    report("MD8 사운드 읽기", false, "예외 " + e);
     e.printStackTrace();
     pass = false;
   }
