@@ -22,6 +22,8 @@ class Commander {
   float lastEff;                    // 전략 판단에 쓴 유효 전력비 (전술 AI가 포위/측면을 고를 때 쓴다)
   int targetSp = -1;                // 공격 대상 종족
   final float[] ATTACK_THR = {0.9, 2.2, 99};   // RED는 공세적, BLUE는 압도적일 때만(수호자), GREEN은 싸우지 않는다
+  float hungerGate = AI_HUNGER_GATE;        // 종족 평균 에너지가 이보다 낮으면 전략 AI가 명령을 멈추고 먹이부터 (자율)
+  float obeyMinEnergy = AI_OBEY_MIN_ENERGY; // 개체 에너지가 이보다 낮으면 그 개체는 명령 대신 먹이를 찾는다 (0이면 끔)
 
   // 무리 찾기용 거친 격자 (할당 없이 재사용)
   final int CC = 200;
@@ -146,7 +148,7 @@ class Commander {
     if (isPlayer || w.pop[species] == 0) return;
     if (aiTimer-- > 0) return;
     aiTimer = 60;                                     // Strategic AI 1Hz (V0.7, 이전 3초)
-    if (w.eco.enabled && w.meanEnergy[species] < 0.5) {   // 배가 고프면 명령을 멈추고 먹이부터 구한다
+    if (w.eco.enabled && w.meanEnergy[species] < hungerGate) {   // 배가 고프면 명령을 멈추고 먹이부터 구한다
       order = ORD_NONE;
       return;
     }
@@ -220,6 +222,7 @@ class Commander {
     int order = w.eOrd;
     float tx = w.eTx, ty = w.eTy;
     if (order == ORD_NONE) return;
+    if (w.eco.enabled && me.energy < obeyMinEnergy * me.maxEnergy) return;   // 굶주린 개체는 명령보다 먹이 (채집 힘은 그대로)
     BoidsSystem b = w.boids;
     float obey = me.flockMul * (0.5 + 0.5 * me.energy / me.maxEnergy);
     float gx = tx, gy = ty;

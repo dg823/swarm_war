@@ -29,6 +29,14 @@ final float MUT_SIGMA = 0.08;           // 돌연변이 크기 (정규분포 표
 final float INIT_GENE_SIGMA = 0.15;     // 초기 개체의 유전자 변이 (변이가 있어야 선택이 일어난다)
 final int MAX_GEN_TRACK = 120;          // 세대별 통계를 기록하는 최대 세대
 
+// 전략 AI의 배고픔 판단 (Commander)
+final float AI_HUNGER_GATE = 0.5;       // 종족 평균 에너지가 이보다 낮으면 명령을 멈춘다
+final float AI_OBEY_MIN_ENERGY = 0;     // 개체 에너지가 이보다 낮으면 명령을 따르지 않고 먹이를 찾는다 (0 = 끔)
+// 전쟁 모드(정복전, 전멸전, 생존전, 지역 점령전)에서는 전략 AI가 배고파도 계속 지휘하고, 굶주린 개체만 먹이를 찾는다.
+// (기본값 0.5에서는 종족 평균 에너지가 거의 항상 50% 아래라 전술이 1% 시간만 돌았다. 실험 : docs/FINAL_REPORT.md 9장)
+final float WAR_HUNGER_GATE = 0.3;
+final float WAR_OBEY_MIN_ENERGY = 0.3;
+
 // 지휘 명령
 final int ORD_NONE = 0, ORD_MOVE = 1, ORD_DEFEND = 2, ORD_ATTACK = 3, ORD_RETREAT = 4;
 

@@ -30,11 +30,19 @@ void balanceReport() {
   int[] extinctCount = new int[N_SPECIES];
   long[] kills = new long[N_SPECIES], deaths = new long[N_SPECIES], births = new long[N_SPECIES], starved = new long[N_SPECIES];
   int[] firstPlace = new int[N_SPECIES];
+  long[] orderSteps = new long[N_SPECIES], planSteps = new long[N_SPECIES], hungrySteps = new long[N_SPECIES];
+  long totalSteps = 0;
   for (int k = 0; k < seeds; k++) {
     World w = new World(1001 + k);
     for (int s = 0; s < N_SPECIES; s++) minPop[s][k] = INITIAL_PER_SPECIES;
     for (int st = 1; st <= minutes * 3600; st++) {
       w.step();
+      totalSteps++;
+      for (int s = 0; s < N_SPECIES; s++) {              // 전략 AI가 명령을 내리고 있는 시간, 전술 계획이 있는 시간, 배고파 명령을 멈춘 시간
+        if (w.cmd[s].order != ORD_NONE) orderSteps[s]++;
+        if (w.tactics.plan[s] != PLAN_NONE) planSteps[s]++;
+        if (w.meanEnergy[s] < 0.5) hungrySteps[s]++;
+      }
       if (st % 600 == 0) {
         w.countSpecies();
         for (int s = 0; s < N_SPECIES; s++) minPop[s][k] = min(minPop[s][k], w.pop[s]);
@@ -70,10 +78,136 @@ void balanceReport() {
     float sd = sqrt(var / seeds);
     float wr = kills[s] + deaths[s] > 0 ? kills[s] / (float) (kills[s] + deaths[s]) : 0;
     float starveShare = deaths[s] > 0 ? starved[s] / (float) deaths[s] : 0;          // deaths는 굶어 죽은 것까지 포함한다
-    println("[INFO] BAL " + nm[s] + " : 10분 뒤 평균 " + nf(mean, 1, 0) + " (표준편차 " + nf(sd, 1, 0) + ", 범위 " + lo + "~" + hi + ")"
+    println("[INFO] BAL " + nm[s] + " : 명령 있는 시간 " + round(100.0 * orderSteps[s] / totalSteps) + "%, 전술 계획 있는 시간 " + round(100.0 * planSteps[s] / totalSteps)
+      + "%, 평균 에너지 50% 미만(배고파 명령 중지) " + round(100.0 * hungrySteps[s] / totalSteps) + "%");
+    println("[INFO] BAL " + nm[s] + " : 10분 뒤 평균 " + round(mean) + " (표준편차 " + round(sd) + ", 범위 " + lo + "~" + hi + ")"
       + "  멸종 " + extinctCount[s] + "/" + seeds + "  1위 " + firstPlace[s] + "회"
       + "  처치 " + kills[s] / seeds + " / 사망 " + deaths[s] / seeds + " (HUD 승률 " + round(wr * 100) + "%)"
       + "  출생 " + births[s] / seeds + "  그중 굶어 죽음 " + starved[s] / seeds + " (사망의 " + round(starveShare * 100) + "%)");
+  }
+  worldObstacles = saved;
+}
+
+// TACEXP : 전략 AI 배고픔 기준 실험 (판정 없음, 수치만). 변형마다 4시드 x 10분, 실제 게임과 같은 장애물 월드.
+//   gate = 종족 평균 에너지가 이보다 낮으면 명령 중지, obey = 개체 에너지가 이보다 낮으면 명령 무시
+void tacticsExperiment() {
+  boolean saved = worldObstacles;
+  worldObstacles = true;
+  float[][] variants = {{0.45, 0}, {0.4, 0}, {0.4, 0.25}, {0.35, 0.3}, {0.3, 0.3}};
+  int seeds = 4, minutes = 10;
+  for (float[] v : variants) {
+    long steps = 0;
+    long[] ord = new long[N_SPECIES], pln = new long[N_SPECIES];
+    float[] eSum = new float[N_SPECIES], endPop = new float[N_SPECIES];
+    int[] minPop = {99999, 99999, 99999};
+    int extinct = 0;
+    int[] extinctBy = new int[N_SPECIES];
+    String firstExt = "";
+    long kills = 0;
+    long[] roles = new long[8];
+    for (int k = 0; k < seeds; k++) {
+      World w = new World(1001 + k);
+      boolean[] gone = new boolean[N_SPECIES];
+      for (int s = 0; s < N_SPECIES; s++) {
+        w.cmd[s].hungerGate = v[0];
+        w.cmd[s].obeyMinEnergy = v[1];
+      }
+      for (int st = 1; st <= minutes * 3600; st++) {
+        w.step();
+        steps++;
+        for (int s = 0; s < N_SPECIES; s++) {
+          if (w.cmd[s].order != ORD_NONE) ord[s]++;
+          if (w.tactics.plan[s] != PLAN_NONE) pln[s]++;
+          eSum[s] += w.meanEnergy[s];
+        }
+        if (st % 600 == 0) {
+          w.countSpecies();
+          for (int s = 0; s < N_SPECIES; s++) {
+            if (!gone[s] && w.pop[s] == 0) {
+              gone[s] = true;
+              firstExt += " " + new String[]{"R", "B", "G"}[s] + "@" + (st / 3600) + "분";
+            }
+            minPop[s] = min(minPop[s], w.pop[s]);
+          }
+        }
+      }
+      w.countSpecies();
+      for (int s = 0; s < N_SPECIES; s++) {
+        endPop[s] += w.pop[s] / (float) seeds;
+        if (w.pop[s] == 0) {
+          extinct++;
+          extinctBy[s]++;
+        }
+        kills += w.kills[s];
+      }
+      for (int r = 0; r < 8; r++) roles[r] += w.tactics.roleSteps[r];
+    }
+    long rsum = 0;
+    for (int r = 1; r < 8; r++) rsum += roles[r];
+    String line = "[INFO] TACEXP gate " + v[0] + " obey " + v[1] + " :";
+    for (int s = 0; s < N_SPECIES; s++) {
+      line += "  " + new String[]{"R", "B", "G"}[s] + " 명령 " + round(100.0 * ord[s] / steps) + "% 계획 " + round(100.0 * pln[s] / steps)
+        + "% 에너지 " + round(100 * eSum[s] / steps) + "% 10분 " + round(endPop[s]) + " 최저 " + minPop[s];
+    }
+    line += "  | 멸종 " + extinct + "/" + (seeds * N_SPECIES) + " (R" + extinctBy[0] + " B" + extinctBy[1] + " G" + extinctBy[2] + ";" + firstExt + ") 처치 " + kills / seeds;
+    line += "  | 역할 분대x초 주력 " + roles[ROLE_MAIN] / 60 / seeds + " 돌파 " + roles[ROLE_BREACH] / 60 / seeds + " 측면 " + roles[ROLE_FLANK] / 60 / seeds
+      + " 포위 " + roles[ROLE_ENCIRCLE] / 60 / seeds + " 후퇴 " + roles[ROLE_RETREAT] / 60 / seeds + " 재집결 " + roles[ROLE_REGROUP] / 60 / seeds
+      + " 방어 " + roles[ROLE_DEFEND] / 60 / seeds;
+    println(line);
+  }
+  worldObstacles = saved;
+}
+
+// WAR : 전쟁 모드 결과 측정 (판정 없음). 모드마다 6시드, 관찰 모드(모두 AI), 장애물 월드, 최대 15분.
+//   누가 이겼는지, 몇 분 걸렸는지, 전략 AI가 명령을 내린 시간과 전술 역할(측면·포위·돌파·후퇴·재집결)이 실제로 쓰였는지
+void warReport() {
+  boolean saved = worldObstacles;
+  worldObstacles = true;
+  int[] modes = {MODE_COMMAND, MODE_SURVIVAL, MODE_TIMED, MODE_CONQUEST};
+  int seeds = 6, maxMin = 15;
+  String[] nm = {"RED", "BLUE", "GREEN"};
+  for (int md : modes) {
+    int[] wins = new int[N_SPECIES];
+    int undecided = 0, draws = 0;
+    float timeSum = 0;
+    long steps = 0;
+    long[] ord = new long[N_SPECIES];
+    long[] roles = new long[8];
+    for (int k = 0; k < seeds; k++) {
+      World w = new World(2001 + k);
+      GameMode g = new GameMode();
+      g.setMode(md, w);
+      int st = 0;
+      while (!g.over && st < maxMin * 3600) {
+        w.step();
+        st++;
+        steps++;
+        for (int s = 0; s < N_SPECIES; s++) if (w.cmd[s].order != ORD_NONE) ord[s]++;
+        if (st % 60 == 0) g.update(w, -1);
+      }
+      w.countSpecies();
+      for (int r = 0; r < 8; r++) roles[r] += w.tactics.roleSteps[r];
+      String res;
+      if (!g.over) {
+        undecided++;
+        res = "15분 미결";
+      } else if (g.winner >= 0) {
+        wins[g.winner]++;
+        timeSum += st / 3600.0;
+        res = nm[g.winner] + " 승 (" + nf(st / 3600.0, 1, 1) + "분)";
+      } else {
+        draws++;
+        timeSum += st / 3600.0;
+        res = "무승부 (" + nf(st / 3600.0, 1, 1) + "분)";
+      }
+      println("  WAR " + modeName(md) + " 시드 " + (2001 + k) + " : " + res + "  끝 개체 " + w.pop[0] + "/" + w.pop[1] + "/" + w.pop[2]);
+    }
+    int decided = seeds - undecided;
+    println("[INFO] WAR " + modeName(md) + " : 승리 RED " + wins[0] + " / BLUE " + wins[1] + " / GREEN " + wins[2] + ", 무승부 " + draws + ", 15분 미결 " + undecided
+      + (decided > 0 ? ", 평균 " + nf(timeSum / decided, 1, 1) + "분" : "")
+      + "  | 명령 시간 R " + round(100.0 * ord[0] / steps) + "% B " + round(100.0 * ord[1] / steps) + "% G " + round(100.0 * ord[2] / steps) + "%"
+      + "  | 역할 분대x초 돌파 " + roles[ROLE_BREACH] / 60 + " 측면 " + roles[ROLE_FLANK] / 60 + " 포위 " + roles[ROLE_ENCIRCLE] / 60
+      + " 후퇴 " + roles[ROLE_RETREAT] / 60 + " 재집결 " + roles[ROLE_REGROUP] / 60 + " 방어 " + roles[ROLE_DEFEND] / 60);
   }
   worldObstacles = saved;
 }

@@ -8,6 +8,8 @@
 //   TIMED     생존전      : 5분을 버틴다. 지휘 중이면 지휘 종족이 살아남으면 승리(멸종하면 패배),
 //                           관찰 모드면 5분 뒤 개체 수가 가장 많은 종족. 그 전에 한 종족만 남으면 그 종족 승리
 // 상수 값은 기존 검증과 저장된 결과를 위해 바꾸지 않는다. 화면의 순서는 MODE_ORDER를 따른다.
+// 전쟁 모드(정복전, 전멸전, 생존전, 지역 점령전)에서는 전략 AI가 배고파도 지휘를 멈추지 않는다 (WAR_HUNGER_GATE).
+// 샌드박스와 진화는 먹이가 모자라면 지휘를 멈추고 채집하는 안정된 생태계 그대로다.
 
 final int MODE_FREE = 0, MODE_SURVIVAL = 1, MODE_CONQUEST = 2, MODE_EVOLUTION = 3, MODE_COMMAND = 4, MODE_TIMED = 5;
 final int N_MODES = 6;
@@ -20,12 +22,12 @@ String modeName(int m) {
 
 String modeRule(int m) {
   String[] r = {
-    "승패 없이 자유롭게 관찰한다",
-    "마지막까지 살아남은 종족이 승리",
-    "오아시스 7곳을 차지해 500점을 먼저 얻거나, 10분 뒤 최고 점수가 승리",
-    "평균 세대 12(또는 15분)에 이르면 평균 적응도가 가장 높은 종족이 승리",
-    "다른 종족을 모두 없애거나 전체의 70%를 30초 유지하면 승리",
-    "5분을 버틴다. 지휘 종족이 살아남으면 승리, 관찰 중이면 5분 뒤 개체 수 1위가 승리"
+    "승패 없이 자유롭게 관찰한다 (안정된 생태계, AI는 배고프면 채집 우선)",
+    "마지막까지 살아남은 종족이 승리 (전술 AI 적극 전투)",
+    "오아시스 7곳을 차지해 500점 먼저, 또는 10분 뒤 최고 점수 (전술 AI 적극 전투)",
+    "평균 세대 12(또는 15분)에 이르면 평균 적응도 최고 종족이 승리 (안정된 생태계)",
+    "다른 종족을 모두 없애거나 70%를 30초 유지하면 승리 (전술 AI 적극 전투)",
+    "5분 버티기. 지휘 종족 생존 시 승리, 관찰 중이면 개체 수 1위 (전술 AI 적극 전투)"
   };
   return r[m];
 }
@@ -65,7 +67,17 @@ class GameMode {
     setMode(MODE_ORDER[(k + 1) % N_MODES], w);
   }
 
+  // 서로를 없애는 것이 목표인 모드 : 전략·전술 AI가 적극적으로 싸운다 (샌드박스·진화는 안정된 생태계 그대로)
+  boolean isWar(int m) {
+    return m == MODE_COMMAND || m == MODE_SURVIVAL || m == MODE_TIMED || m == MODE_CONQUEST;
+  }
+
   void reset(World w) {
+    boolean war = isWar(mode);
+    for (int s = 0; s < N_SPECIES; s++) {
+      w.cmd[s].hungerGate = war ? WAR_HUNGER_GATE : AI_HUNGER_GATE;
+      w.cmd[s].obeyMinEnergy = war ? WAR_OBEY_MIN_ENERGY : AI_OBEY_MIN_ENERGY;
+    }
     over = false;
     winner = WIN_NONE;
     elapsed = 0;

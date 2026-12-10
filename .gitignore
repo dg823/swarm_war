@@ -1,0 +1,6 @@
+# 실행 중 X 키로 저장한 통계 CSV
+exports/
+# 자체 검증이 만드는 스크린샷과 임시 CSV
+shot_*.png
+obs_export/
+obs_export_check/

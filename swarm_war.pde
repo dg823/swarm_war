@@ -10,6 +10,7 @@
 //        H HUD, R 재시작, N 새 시드, , . 배속, UP/DOWN 지휘 종족 개체 +-50 (디버그),
 //        Z 진형 순환(지휘 중이면 그 종족, 관찰 모드면 전 종족), B 분대 디버그 (V0.6)
 //        O 전장 설정 화면 (V1.0 : 모드, 지휘 종족, 시작 개체 수, 먹이, 장애물)
+//        관찰 도구 : 클릭(지휘 중이면 Shift+클릭) 개체 정보, L 결정 로그, X 통계 CSV 저장, ESC 선택 해제
 //
 // 켜면 전장 설정 화면이 먼저 뜬다(뒤에서는 기본 전장이 관찰 모드로 돌아간다). 지휘는 관찰자가 개입하는 보조 기능이며,
 // 명령은 지휘 중인 종족이 있을 때만 받는다.
@@ -25,6 +26,10 @@ GameMode gm;
 WarView view = new WarView();       // V0.9 전장 분석, 추적 카메라, 오버레이
 Minimap minimap = new Minimap();
 SetupMenu menu = new SetupMenu();   // V1.0 전장 설정 화면
+DecisionLog dlog = new DecisionLog();   // 관찰 도구 : 전략/전술/분대 결정 로그 (L)
+Inspector insp = new Inspector();       // 관찰 도구 : 개체 선택 정보 (클릭)
+LogPanel logPanel = new LogPanel();
+boolean shiftDown;
 
 int player = -1;                    // 플레이어가 지휘하는 종족 (-1 = 관찰 모드, 모두 AI)
 boolean worldObstacles = true;      // 새 월드에 장애물을 놓는가 (자체 검증은 기존 결과와 비교하려고 끈다)
@@ -74,6 +79,7 @@ void draw() {
   if (kd) cam.pan(pan, 0);
 
   if (!isPaused) world.update(frameDt, timeScale);
+  dlog.observe(world);                                   // 바뀐 결정만 기록 (읽기 전용)
   gm.update(world, player);
   fx.update(world, min(frameDt, 0.1));
   view.update(world);                                    // V0.9 전장 분석 (5Hz)
@@ -83,11 +89,15 @@ void draw() {
   // 15프레임마다 끊김을 만들었다). 자체 검증(T3 등)에서만 쓴다.
 
   rdr.draw(world, cam, player, fx, gm);
+  insp.drawMarker(world, cam);                           // 고른 개체의 고리와 분대 목표선
   hud.draw(world, metrics, player, timeScale, isPaused, gm, fx);
   if (hud.visible) {
     minimap.draw(world, view, cam);
     drawBattleBanner(world, view);
   }
+  insp.drawPanel(world);
+  logPanel.draw(world, dlog);
+  drawToast();
   menu.draw();
 }
 
@@ -97,12 +107,29 @@ void restart(long seed) {
   gm.reset(world);
   fx.reset();                                            // 이전 전장의 파티클/그을음/예광 지우기 (V0.8)
   view.reset();                                          // 이전 전장의 처치 기록/주요 교전 지우기 (V0.9)
+  dlog.reset();                                          // 관찰 도구 : 결정 로그와 선택 지우기
+  insp.select(-1);
 }
 
 void keyPressed() {
   if (menu.handleKey(keyCode, key)) {                    // 설정 화면이 열려 있으면 모든 키를 가져간다 (O로 열기/닫기)
     if (key == ESC) key = 0;                             // ESC로 프로그램이 꺼지지 않게
     return;
+  }
+  if (keyCode == SHIFT) shiftDown = true;
+  if (key == ESC && insp.selId >= 0) {                   // 선택이 있으면 ESC는 선택 해제 (프로그램을 끄지 않는다)
+    insp.select(-1);
+    key = 0;
+    return;
+  }
+  if (keyCode == 'L') dlog.visible = !dlog.visible;      // 관찰 도구 : 결정 로그
+  if (keyCode == 'X') {                                  // 관찰 도구 : 통계 CSV 저장
+    try {
+      String base = exportStats(world, gm, dlog, sketchPath("exports"));
+      toast("통계 저장 : exports/" + base + "_*.csv (3개)");
+    } catch (Exception e) {
+      toast("통계 저장 실패 : " + e.getMessage());
+    }
   }
   if (keyCode == 'W') kw = true;
   if (keyCode == 'A') ka = true;
@@ -148,6 +175,7 @@ void keyPressed() {
 }
 
 void keyReleased() {
+  if (keyCode == SHIFT) shiftDown = false;
   if (keyCode == 'W') kw = false;
   if (keyCode == 'A') ka = false;
   if (keyCode == 'S') ks = false;
@@ -161,7 +189,13 @@ void mousePressed() {
     if (minimap.hitsMap(mouseX, mouseY)) minimap.click(mouseX, mouseY, cam, view);
     return;
   }
-  if (player < 0 || hud.hits(mouseX, mouseY)) return;    // 관찰 모드에서는 클릭 명령 없음
+  if (hud.hits(mouseX, mouseY)) return;
+  // 개체 선택 (관찰 도구) : 관찰 모드에서는 좌클릭, 지휘 중에는 Shift+좌클릭. 관찰 모드의 빈 곳/우클릭은 선택 해제.
+  if (insp.hitsPanel(mouseX, mouseY)) return;            // 정보 패널 위 클릭은 뒤의 개체를 고르지 않는다
+  if (player < 0 || (shiftDown && mouseButton == LEFT)) {
+    insp.select(mouseButton == LEFT ? insp.pick(world, cam, mouseX, mouseY) : -1);
+    return;
+  }
   float wx = cam.toWorldX(mouseX), wy = cam.toWorldY(mouseY);
   if (mouseButton == LEFT) world.cmd[player].moveTo(wx, wy);
   else if (mouseButton == RIGHT) world.cmd[player].defendAt(wx, wy);
