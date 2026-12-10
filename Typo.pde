@@ -267,10 +267,10 @@ class Finale {
       cinema.coverBlit(snap.pixels, snap.width, snap.height, 0xFFFFFFFF, false);
       cinema.addVictory(col);
       updatePixels();
-    } else {
-      noStroke();
-      fill(0, 150);
-      rect(0, 0, width, height);
+    } else {                                       // 화면 픽셀 배열을 쓸 수 없는 환경 : image()로
+      if (snap != null) cinema.drawCover(snap);
+      else background(0);
+      cinema.drawVictorySlow(col);
     }
 
     float cy = height * 0.4;

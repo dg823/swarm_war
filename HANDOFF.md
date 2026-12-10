@@ -119,7 +119,7 @@ V1.0 최종 점검에서 추가: `long`(LR1 30분 장시간: 불변식·힙 증�
 - **Java2D에서 큰 이미지를 늘리거나 줄여 그리면(`image(img, x, y, w, h)`) 화면 전체 기준 수십~90ms**가 걸린다. 같은 크기 복사는 약 3ms, 화면 `pixels[]`에 직접 쓰면 약 1.5ms. 지형·영상·결과 화면은 그래서 픽셀 복사(`Terrain.drawScreen`, `Cinema.coverBlit`).
 - `colorMode(HSB, 360, ...)` 상태에서 `red()/green()/blue()`는 0~255가 아니라 **지금 색 모드의 범위(0~360)**로 돌려준다 → 비트 연산 `(c >> 16) & 255`로 꺼낸다 (MD1이 잡음).
 - Processing은 **import한 라이브러리만** 실행 경로에 넣는다 → 라이브러리를 '있으면 쓰기'로 만들 수 없다(이름으로 찾기도 안 됨). 그래서 웹캠은 별도 파일(`extras/Webcam.pde`)로 빼서, 그 파일이 스케치에 있을 때만 import가 생기게 했다.
-- `requestImage()`는 width/height를 pixels보다 먼저 채운다 → 쓰기 전에 `pixels != null`까지 확인 (`FrameVideo.usable`).
+- `requestImage()`는 width/height를 pixels보다 먼저 채운다. 사용자 PC에서 프레임 영상이 재생되지 않아(원인 미확인) `FrameVideo`는 requestImage 대신 자체 스레드 2개 + `ImageIO.read`로 읽고, 0.4초 넘게 늦으면 그 자리에서 읽으며, 화면 pixels 크기가 다르면 `image()`로 그린다. 상태 줄·콘솔에 '보여 줌/읽음/실패' 수와 첫 오류를 남긴다.
 - `javax.sound`는 MP3를 못 읽는다 → 소리는 WAV.
 - 검증이 두 번 이상 "진짜 버그"를 잡았다: AI의 0스텝 결정이 초기화 안 된 통계를 봄, 유전자로 속도 범위가 바뀐 뒤 범위 밖 초기 속도로 태어남. 새 시스템도 **같은 불변식 테스트(T4, T22e)** 를 통과시킬 것.
 

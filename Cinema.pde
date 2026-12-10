@@ -10,11 +10,13 @@
 //                 승리 종족의 색으로 물들인다 (검은 부분은 투명하게 보인다).
 //   영상이 재생되지 않으면 이유(폴더 없음, 그림을 못 읽음)를 콘솔 [미디어]와 설정 화면 아래 상태 줄에 표시한다.
 //
-// 성능 : 그림은 requestImage()로 다른 스레드에서 미리 읽어 두고(앞으로 쓸 8장), 지난 그림은 놓아준다(메모리 절약).
+// 성능 : 그림은 다른 스레드 2개가 Java 기본 ImageIO로 미리 읽어 두고(앞으로 쓸 8장), 지난 그림은 놓아준다(메모리 절약).
+//        다른 스레드가 0.4초 넘게 늦으면 지금 그림을 바로 읽어서라도 멈추지 않게 한다.
 //        그림을 화면 크기로 늘려 그리면(image(img, x, y, w, h)) Java2D에서 매우 느려서,
-//        화면 pixels[]에 최근접 표본으로 직접 복사/합성한다 (coverBlit).
+//        화면 pixels[]에 최근접 표본으로 직접 복사/합성한다 (coverBlit). 화면 픽셀 배열을 쓸 수 없는 환경이면
+//        느리더라도 image()로 그린다. 설정 화면 아래 상태 줄과 콘솔 [미디어]에 '보여 줌 / 읽음' 수가 나온다.
 //
-// 수업 연결 : CH13 PImage·requestImage()·pixels[]·합성(ADD)·이미지 시퀀스  CH14 영상 재생(반복/한 번)·프레임
+// 수업 연결 : CH13 PImage·이미지 읽기(다른 스레드에서 미리 읽기)·pixels[]·합성(ADD)·tint·이미지 시퀀스  CH14 영상 재생(반복/한 번)·프레임
 //             CH7 시간에 따른 프레임 번호(millis)  CH4 반복  CH5 조건문
 //
 // 손전등 지휘(웹캠)는 카메라를 읽으려면 Video 라이브러리가 꼭 필요해서 선택 파일 extras/Webcam.pde 로 뺐다.
@@ -27,11 +29,18 @@ final float SEQ_FPS = 20;            // 프레임 그림을 초당 몇 장 보�
 class FrameVideo {
   String dir = "";
   String[] files = new String[0];
-  PImage[] slot = new PImage[0];      // 미리 읽은 그림 (읽는 중이면 width 0, 실패하면 -1)
+  // 그림 칸 : 다른 스레드가 채우므로 스레드 사이에서 안전한 배열을 쓴다.  state : 0 없음, 1 읽는 중, 2 다 읽음, 3 실패
+  java.util.concurrent.atomic.AtomicReferenceArray<PImage> slot = new java.util.concurrent.atomic.AtomicReferenceArray<PImage>(0);
+  java.util.concurrent.atomic.AtomicIntegerArray state = new java.util.concurrent.atomic.AtomicIntegerArray(0);
+  java.util.concurrent.ExecutorService loader;
   PImage last;                        // 마지막으로 보여 준 그림 (다음 그림을 아직 못 읽었으면 이것을 다시 쓴다)
   boolean playing, loop, ended;
   int startMs, pausedMs;              // 재생 시작 시각, 멈췄을 때까지 재생한 시간
-  int shownCount, failCount;
+  int lastNewMs;                      // 마지막으로 새 그림을 보여 준 시각
+  int shownCount, syncCount;          // 보여 준 그림 수, 다른 스레드가 늦어 바로 읽은 횟수
+  java.util.concurrent.atomic.AtomicInteger loadedCount = new java.util.concurrent.atomic.AtomicInteger();
+  java.util.concurrent.atomic.AtomicInteger failCount = new java.util.concurrent.atomic.AtomicInteger();
+  volatile String loadError = "";     // 처음 난 읽기 오류 (원인 찾기용)
   final int AHEAD = 8, KEEP_FIRST = 6;   // 앞으로 쓸 8장을 미리 읽고, 처음 6장은 늘 들고 있는다 (반복/시작이 바로 되게)
 
   // data/이름/ 폴더의 jpg, png 를 이름 순서로. 그림이 하나도 없으면 false
@@ -48,7 +57,13 @@ class FrameVideo {
     java.util.Collections.sort(ok);
     dir = name;
     files = ok.toArray(new String[0]);
-    slot = new PImage[files.length];
+    slot = new java.util.concurrent.atomic.AtomicReferenceArray<PImage>(files.length);
+    state = new java.util.concurrent.atomic.AtomicIntegerArray(files.length);
+    loader = java.util.concurrent.Executors.newFixedThreadPool(2, r -> {
+      Thread t = new Thread(r, "frame-loader-" + name);
+      t.setDaemon(true);                // 프로그램을 끌 때 붙잡지 않게
+      return t;
+    });
     return true;
   }
 
@@ -60,8 +75,46 @@ class FrameVideo {
     return files.length / SEQ_FPS;
   }
 
+  // 그림 한 장을 읽는다 : Java 기본 ImageIO로 파일을 직접 읽어 PImage로 (어느 스레드에서 불러도 된다)
+  PImage readFrame(int i) {
+    try {
+      java.awt.image.BufferedImage bi = javax.imageio.ImageIO.read(new File(dataPath(dir + "/" + files[i])));
+      if (bi == null) throw new IOException("그림 형식을 읽을 수 없음");
+      int w = bi.getWidth(), h = bi.getHeight();
+      PImage img = new PImage(w, h, RGB);
+      bi.getRGB(0, 0, w, h, img.pixels, 0, w);
+      loadedCount.incrementAndGet();
+      return img;
+    }
+    catch (Throwable t) {
+      failCount.incrementAndGet();
+      if (loadError.length() == 0) {
+        loadError = files[i] + " : " + t.getClass().getSimpleName() + (t.getMessage() != null ? " " + t.getMessage() : "");
+        println("[미디어] 그림 읽기 오류 " + dir + "/" + loadError);
+      }
+      return null;
+    }
+  }
+
+  // 다른 스레드에 읽기를 맡긴다 (이미 맡겼거나 읽었으면 그대로)
   void request(int i) {
-    if (slot[i] == null) slot[i] = requestImage(dir + "/" + files[i]);   // 다른 스레드에서 읽는다 (CH13)
+    if (!state.compareAndSet(i, 0, 1)) return;
+    try {
+      loader.execute(() -> {
+        PImage img = readFrame(i);
+        if (img != null) {
+          slot.set(i, img);
+          state.set(i, 2);
+        } else {
+          state.set(i, 3);
+        }
+      });
+    }
+    catch (Throwable t) {                // 스레드를 못 쓰면 바로 읽는다
+      PImage img = readFrame(i);
+      slot.set(i, img);
+      state.set(i, img != null ? 2 : 3);
+    }
   }
 
   void preload(int n) {
@@ -77,6 +130,7 @@ class FrameVideo {
     loop = lp;
     ended = false;
     startMs = millis() - pausedMs;
+    lastNewMs = millis();
     playing = true;
   }
 
@@ -91,7 +145,7 @@ class FrameVideo {
     playing = false;
   }
 
-  // 매 프레임 : 지금 시각의 그림을 고르고, 앞으로 쓸 그림을 미리 요청하고, 지난 그림은 놓아준다.
+  // 매 프레임 : 지금 시각의 그림을 고르고, 앞으로 쓸 그림을 미리 맡기고, 지난 그림은 놓아준다.
   //   보여 줄 그림을 돌려준다 (아직 하나도 못 읽었으면 null). 한 번 재생이 끝났으면 ended = true
   PImage update() {
     int n = files.length;
@@ -114,16 +168,35 @@ class FrameVideo {
     }
     for (int j = KEEP_FIRST; j < n; j++) {                // 지난 그림 놓아주기 (지금 그림 바로 앞 1장은 남긴다)
       int ahead = (j - i + n) % n;
-      if (slot[j] != null && ahead > AHEAD && ahead < n - 1) slot[j] = null;
+      if (ahead > AHEAD && ahead < n - 1 && state.get(j) == 2) {
+        slot.set(j, null);
+        state.set(j, 0);
+      }
     }
-    PImage f = slot[i];
+    PImage f = slot.get(i);
+    if (!usable(f) && state.get(i) != 3 && millis() - lastNewMs > 400) {   // 다른 스레드가 너무 늦으면 지금 바로 읽는다
+      f = readFrame(i);
+      if (f != null) {
+        slot.set(i, f);
+        state.set(i, 2);
+        syncCount++;
+      } else {
+        state.set(i, 3);
+      }
+    }
     if (usable(f)) {
-      if (f != last) shownCount++;
+      if (f != last) {
+        shownCount++;
+        lastNewMs = millis();
+      }
       last = f;
-    } else if (f != null && f.width < 0) {                // 읽기 실패 : 다시 요청하지 않게 비워 두지 않는다
-      failCount++;
     }
     return last;
+  }
+
+  String report() {
+    return dir + " 보여 줌 " + shownCount + " · 읽음 " + loadedCount.get() + (failCount.get() > 0 ? " · 실패 " + failCount.get() : "")
+      + (syncCount > 0 ? " · 바로 읽음 " + syncCount : "");
   }
 }
 
@@ -163,8 +236,14 @@ class Cinema {
   }
 
   // 설정 화면(또는 시작 인트로)이 열려 있는 동안만 인트로를 돌린다 (닫히면 멈춰 CPU와 메모리를 아낀다)
+  int lastLogMs = -100000;
+
   void updateIntro(boolean menuOpen) {
     if (intro == null) return;
+    if (introPlaying && millis() - lastLogMs > 5000) {   // 5초마다 콘솔에 재생 상태 (원인 찾기용)
+      lastLogMs = millis();
+      println("[미디어] " + intro.report());
+    }
     if (menuOpen && !introPlaying) {
       intro.play(true);
       introPlaying = true;
@@ -176,17 +255,52 @@ class Cinema {
     int before = intro.shownCount;
     intro.update();
     introFrames += intro.shownCount - before;
-    if (intro.failCount > 0 && introFrames == 0) fail("data/intro 그림을 읽지 못함 (" + intro.failCount + "장 실패)");
+    if (intro.failCount.get() > 0 && introFrames == 0) fail("data/intro 그림을 읽지 못함 : " + intro.loadError);
   }
 
   // 인트로를 전체 화면에 그린다. mul = 밝기 (0xFFFFFFFF 그대로, 0xFFB0B0B0 약 70%). 그림을 하나라도 보여 줬으면 true
   boolean drawIntro(int mul) {
     if (intro == null || !introPlaying || introFrames == 0 || !intro.usable(intro.last)) return false;
-    loadPixels();
-    if (pixels.length != width * height) return false;
-    coverBlit(intro.last.pixels, intro.last.width, intro.last.height, mul, false);
-    updatePixels();
+    PImage f = intro.last;
+    if (pixels == null || pixels.length != width * height) loadPixels();
+    if (pixels != null && pixels.length == width * height) {
+      coverBlit(f.pixels, f.width, f.height, mul, false);
+      updatePixels();
+    } else {                                     // 화면 픽셀 배열을 쓸 수 없는 환경 : 느리지만 image()로 그린다
+      noteSlowPath();
+      f.updatePixels();
+      tint((mul >> 16) & 255);
+      drawCover(f);
+      noTint();
+    }
     return true;
+  }
+
+  // 그림을 화면에 꽉 차게 (비율 유지, 넘치는 부분은 잘라냄)
+  void drawCover(PImage f) {
+    float s = max(width / (float) f.width, height / (float) f.height);
+    image(f, (width - f.width * s) / 2, (height - f.height * s) / 2, f.width * s, f.height * s);
+  }
+
+  boolean slowNoted;
+  void noteSlowPath() {
+    if (slowNoted) return;
+    slowNoted = true;
+    println("[미디어] 화면 픽셀 배열 크기가 달라(" + (pixels == null ? 0 : pixels.length) + " != " + width + "x" + height + ") image()로 그립니다 (조금 느림)");
+  }
+
+  // 지금 재생 상태 한 줄 (설정 화면 상태 줄과 콘솔용)
+  String live() {
+    String s = status;
+    if (intro != null) s += "  (" + intro.report() + ")";
+    return s;
+  }
+
+  // 그림 읽기 오류가 있으면 그 내용
+  String loadError() {
+    if (intro != null && intro.loadError.length() > 0) return intro.loadError;
+    if (victory != null && victory.loadError.length() > 0) return victory.loadError;
+    return "";
   }
 
   float introLength() {
@@ -218,6 +332,23 @@ class Cinema {
       return;
     }
     if (victory.usable(f)) coverBlit(f.pixels, f.width, f.height, tintCol, true);
+  }
+
+  // 화면 픽셀 배열을 쓸 수 없을 때의 승리 영상 : 더하기 섞기 + 색 입히기로 image()
+  void drawVictorySlow(int tintCol) {
+    if (!victoryPlaying || victory == null) return;
+    PImage f = victory.update();
+    if (victory.ended) {
+      victoryPlaying = false;
+      return;
+    }
+    if (!victory.usable(f)) return;
+    f.updatePixels();
+    blendMode(ADD);
+    tint(tintCol);
+    drawCover(f);
+    noTint();
+    blendMode(BLEND);
   }
 
   // 화면 전체를 덮도록(비율 유지, 넘치는 부분은 잘라냄) src를 화면 pixels[]에 최근접 표본으로 복사한다.
@@ -281,7 +412,9 @@ class Opening {
       textAlign(CENTER, CENTER);
       text("인트로 영상을 불러오는 중...", width / 2, height / 2);
       if (millis() - openMs > WAIT_MS) {
-        cinema.fail("data/intro 그림을 5초 동안 하나도 읽지 못함 : 폴더 안에 0001.jpg 같은 그림 파일이 있는지 확인");
+        String err = cinema.loadError();
+        cinema.fail(err.length() > 0 ? "intro 그림 읽기 오류 : " + err
+          : "intro 그림을 5초 동안 보여 주지 못함 (" + (cinema.intro != null ? cinema.intro.report() : "") + ")");
         finish();
         return;
       }

@@ -179,7 +179,7 @@ class SetupMenu {
   // 미디어 상태 한 줄 : 영상/사운드를 몇 개 읽었는지, 안 되면 그 이유 (문제 찾기용)
   void drawMediaStatus() {
     if (SELFTEST) return;
-    String s = cinema.status + "  ·  " + snd.status;
+    String s = cinema.live() + "  ·  " + snd.status;
     boolean bad = cinema.problem.length() > 0;
     if (bad) s += "  ·  " + cinema.problem;
     textSize(12);

@@ -190,7 +190,7 @@ boolean testMedia() {
     while (millis() - t0 < 3000) {
       v.update();
       int held = 0;
-      for (PImage p : v.slot) if (p != null) held++;
+      for (int j = 0; j < v.slot.length(); j++) if (v.slot.get(j) != null) held++;
       maxHeld = max(maxHeld, held);
       delay(10);
     }
