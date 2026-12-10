@@ -55,7 +55,7 @@ class SoundSystem {
 
   // data 폴더에서 이름.mp3 또는 이름.wav 를 찾는다 (없으면 null)
   String findData(String base) {
-    String[] ext = {".mp3", ".wav", ".aif", ".ogg"};
+    String[] ext = {".mp3", ".wav", ".aif", ".aiff"};          // Minim이 읽을 수 있는 형식 (ogg는 안 된다)
     for (String e : ext) if (new File(dataPath(base + e)).exists()) return base + e;
     return null;
   }

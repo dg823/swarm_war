@@ -142,6 +142,21 @@ Neutral gray tones, even lighting with no strong shadows or highlights, no objec
 Aspect ratio 16:10, at least 1600x1000 pixels, PNG.
 ```
 
+## 영상이 GIF로 나왔을 때
+
+Video 라이브러리는 GIF를 재생하지 못하므로 MP4로 바꿉니다. GPT가 만든 GIF는 초당 1~2장이라 그대로 바꾸면 뚝뚝 끊기므로,
+ffmpeg의 움직임 보간(`minterpolate`)으로 사이 프레임을 만들어 30fps로 만듭니다. 현재 `data/`의 두 영상이 이렇게 만든 것입니다.
+
+```
+# 인트로 : 프레임 간격 0.8초 GIF -> 30fps. 처음 프레임을 끝에 한 번 더 붙여(목록 파일) 반복 이음새까지 보간한다
+ffmpeg -f concat -safe 0 -i intro_list.txt -vf "fps=1.25,minterpolate=fps=30:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1,trim=duration=12.8,setpts=PTS-STARTPTS,format=yuv420p" -an -c:v libx264 -preset veryfast -crf 20 -movflags +faststart intro.mp4
+
+# 승리 : 0.7초 간격 GIF -> 30fps, 거의 검은 부분은 완전한 검정으로, 1920x1080
+ffmpeg -f concat -safe 0 -i victory_list.txt -vf "fps=10/7,minterpolate=fps=30:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1,lutrgb=r='max(0,(val-10)*255/245)':g='max(0,(val-10)*255/245)':b='max(0,(val-10)*255/245)',scale=1920:-2:flags=lanczos,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:black,format=yuv420p" -an -c:v libx264 -preset veryfast -crf 18 -movflags +faststart victory.mp4
+```
+
+목록 파일(`intro_list.txt`)은 GIF를 `ffmpeg -i intro.gif -vsync 0 ifr/%02d.png`로 풀어 놓은 프레임을 `file 'ifr/01.png'` / `duration 0.8` 순서로 적은 것입니다.
+
 ## 넣은 뒤 확인
 
 1. Processing에서 실행 → 설정 화면 뒤에 인트로 영상, 메뉴 음악이 나오면 성공.
