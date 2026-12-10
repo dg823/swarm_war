@@ -44,6 +44,7 @@ Webcam webcam = new Webcam();       // 손전등 지휘 (Video Capture)
 Recorder rec = new Recorder();      // 스크린샷, 녹화, PDF
 Announcer announcer = new Announcer();
 Finale finale = new Finale();
+Opening opening = new Opening();    // 시작 인트로 (intro.mp4를 전체 화면으로)
 boolean shiftDown;
 
 int player = -1;                    // 플레이어가 지휘하는 종족 (-1 = 관찰 모드, 모두 AI)
@@ -84,6 +85,7 @@ void setup() {
   if (!SELFTEST) {                                       // 미디어는 실제 실행에서만 (자체 검증은 결과와 시간을 비교하므로)
     snd.init(this);
     cinema.init(this);
+    if (cinema.intro != null) opening.begin();           // 인트로 영상이 있으면 설정 화면 전에 전체 화면으로
   }
 
   if (SELFTEST) runSelfTest();
@@ -121,7 +123,13 @@ void draw() {
   // 15프레임마다 끊김을 만들었다). 자체 검증(T3 등)에서만 쓴다.
 
   webcam.update(world, cam, view, player);               // 손전등 지휘 (켜져 있을 때만)
-  cinema.updateIntro(menu.open);
+  cinema.updateIntro(menu.open || opening.active);
+
+  if (opening.active) {                                  // 시작 인트로 : 영상과 제목만 (뒤의 전장은 그리지 않는다)
+    opening.draw();
+    rec.afterFrame();
+    return;
+  }
 
   rec.beginPdf();                                        // J : 이번 프레임의 전장을 PDF로
   rdr.draw(world, cam, player, fx, gm);
@@ -167,6 +175,11 @@ void restart(long seed) {
 }
 
 void keyPressed() {
+  if (opening.active) {                                  // 시작 인트로 : 아무 키나 누르면 설정 화면으로 (ESC도 끄지 않고 넘기기만)
+    opening.finish();
+    if (key == ESC) key = 0;
+    return;
+  }
   if (menu.open && keyCode == 'P') {                     // 설정 화면에서도 스크린샷은 된다
     rec.requestShot();
     return;
@@ -269,6 +282,10 @@ void keyReleased() {
 
 // 좌클릭 = 이동 명령, 우클릭 = 방어 명령 (HUD 위는 제외)
 void mousePressed() {
+  if (opening.active) {
+    opening.finish();
+    return;
+  }
   if (menu.open) {                                       // 설정 화면 : 마우스로 항목/값/시작 (CH11)
     menu.click(mouseX, mouseY, mouseButton);
     return;
@@ -301,10 +318,11 @@ void mouseDragged() {
 
 // 설정 화면 롤오버 : 마우스가 올라간 항목을 고른다 (CH11)
 void mouseMoved() {
-  if (menu.open) menu.hover(mouseX, mouseY);
+  if (menu.open && !opening.active) menu.hover(mouseX, mouseY);
 }
 
 void mouseWheel(processing.event.MouseEvent event) {
+  if (opening.active) return;
   if (menu.open) {                                       // 설정 화면 : 휠로 고른 항목의 값 바꾸기 (뒤의 전장은 확대하지 않는다)
     menu.wheel(mouseX, mouseY, event.getCount());
     return;

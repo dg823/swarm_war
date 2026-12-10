@@ -173,6 +173,23 @@ class SetupMenu {
     }
     image(buf, 0, 0);
     drawMenuTitle(px() + 28, py() + 22);          // 제목은 매 프레임 움직인다 (글자 9개)
+    drawMediaStatus();
+  }
+
+  // 미디어 상태 한 줄 : 영상/사운드를 몇 개 읽었는지, 안 되면 그 이유 (문제 찾기용)
+  void drawMediaStatus() {
+    if (SELFTEST) return;
+    String s = cinema.status + "  ·  " + snd.status;
+    boolean bad = cinema.problem.length() > 0;
+    if (bad) s += "  ·  " + cinema.problem;
+    textSize(12);
+    textAlign(CENTER, TOP);
+    float tw = textWidth(s) + 20;
+    noStroke();
+    fill(0, 190);                                 // 뒤의 전장 위에서도 읽히게 어두운 바탕
+    rect(width / 2 - tw / 2, py() + ph + 36, tw, 22, 5);
+    fill(bad ? color(255, 150, 120) : color(150));
+    text(s, width / 2, py() + ph + 40);
   }
 
   void drawContent() {
