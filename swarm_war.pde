@@ -11,6 +11,7 @@
 //        Z 진형 순환(지휘 중이면 그 종족, 관찰 모드면 전 종족), B 분대 디버그 (V0.6)
 //        O 전장 설정 화면 (V1.0 : 모드, 지휘 종족, 시작 개체 수, 먹이, 장애물)
 //        관찰 도구 : 클릭(지휘 중이면 Shift+클릭) 개체 정보, L 결정 로그, X 통계 CSV 저장, ESC 선택 해제
+//        Home : HUD를 피해 맵 전체 보기 (휠로 맵이 창보다 작아질 때까지 축소 가능)
 //
 // 켜면 전장 설정 화면이 먼저 뜬다(뒤에서는 기본 전장이 관찰 모드로 돌아간다). 지휘는 관찰자가 개입하는 보조 기능이며,
 // 명령은 지휘 중인 종족이 있을 때만 받는다.
@@ -38,8 +39,13 @@ boolean isPaused;
 int lastMs;
 boolean kw, ka, ks, kd;             // 화면 이동 키
 
+// 실행하면 전체 화면. 자체 검증은 결과와 스크린샷을 비교할 수 있도록 기존 1200x800 창 그대로.
+void settings() {
+  if (SELFTEST) size(1200, 800);
+  else fullScreen();
+}
+
 void setup() {
-  size(1200, 800);
   frameRate(60);
   surface.setTitle("SWARM WAR");
   uiFont = createFont("Malgun Gothic", 16);
@@ -51,6 +57,7 @@ void setup() {
   cam = new Camera();
   cam.fit(width, height);
   hud = new Hud();
+  if (!SELFTEST) fitToFreeArea();                        // 처음에는 HUD가 가리지 않는 영역에 맵 전체가 보이게
   metrics = new Metrics();
   fx = new Effects();
   gm = new GameMode();
@@ -101,6 +108,15 @@ void draw() {
   menu.draw();
 }
 
+// HUD(위 상태 바와 모드 줄, 오른쪽 그래프, 아래 도움말)가 가리지 않는 영역에 맵 전체를 맞춘다
+void fitToFreeArea() {
+  float top = hud.visible ? hud.TOP_H : 0;
+  float bottom = height - (hud.visible ? hud.HELP_H : 0);
+  float right = width - (hud.visible && hud.graphs ? hud.PANEL_W + 14 : 0);
+  cam.fitInto(0, top, right, bottom);
+  view.camMode = CAM_FREE;
+}
+
 void restart(long seed) {
   world.reset(seed);
   world.setPlayer(player);
@@ -122,6 +138,7 @@ void keyPressed() {
     key = 0;
     return;
   }
+  if (keyCode == java.awt.event.KeyEvent.VK_HOME) fitToFreeArea();   // Home : HUD를 피해 맵 전체 보기
   if (keyCode == 'L') dlog.visible = !dlog.visible;      // 관찰 도구 : 결정 로그
   if (keyCode == 'X') {                                  // 관찰 도구 : 통계 CSV 저장
     try {

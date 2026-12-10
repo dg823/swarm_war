@@ -26,7 +26,7 @@ class Hud {
   PGraphics topG, panelG, helpG;
   int lastRefresh = -100;
   final int REFRESH_FRAMES = 12;
-  final int TOP_H = 96, HELP_H = 40;
+  final int TOP_H = 96, HELP_H = 48;
 
   void draw(World w, Metrics m, int player, float timeScale, boolean paused, GameMode gm, Effects fx) {
     drawResult(w, gm);
@@ -277,8 +277,8 @@ class Hud {
     textAlign(LEFT, BOTTOM);
     text(player < 0
       ? "관찰 모드 (모두 AI)   |   클릭 개체 정보   L 결정 로그   X 통계 저장   |   1/2/3 종족 지휘   Z 진형   B 분대   C 카메라: " + view.camName() + "   V 전선 지도"
-      : "명령 : 좌클릭 이동   우클릭 방어   Q 공격   E 후퇴   Z 진형   |   Shift+클릭 개체 정보   L 로그   X 저장   |   0 관찰   C 카메라: " + view.camName() + "   V 지도", 12, height - 28);
-    text("화면 : WASD 이동   휠 확대   TAB 그래프   G 격자   T 잔상   F 효과   H 숨김   |   SPACE 정지   , . 배속   M 모드   O 설정   R 재시작   N 새 시드   UP/DOWN 개체 +-50",
-      12, height - 10);
+      : "명령 : 좌클릭 이동   우클릭 방어   Q 공격   E 후퇴   Z 진형   |   Shift+클릭 개체 정보   L 로그   X 저장   |   0 관찰   C 카메라: " + view.camName() + "   V 지도", 12, height - 30);
+    text("화면 : WASD 이동   휠 확대/축소   Home 전체 보기   TAB 그래프   G 격자   T 잔상   F 효과   H 숨김   |   SPACE 정지   , . 배속   M 모드   O 설정   R 재시작   N 새 시드   UP/DOWN 개체 +-50",
+      12, height - 14);
   }
 }

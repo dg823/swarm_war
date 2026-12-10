@@ -1036,8 +1036,16 @@ boolean testCamera() {
   float zmax = c.zoom;
   for (int i = 0; i < 80; i++) c.zoomAt(900, 500, 0.3);
   float zmin = c.zoom;
-  boolean bounds = abs(zmax - c.maxZoom) < 1e-5 && abs(zmin - c.minZoom) < 1e-5;
-  report("T15c 배율 범위", bounds, "최대 " + nf(zmax, 1, 2) + ", 최소 " + nf(zmin, 1, 3) + " (창에 월드 전체가 맞는 배율)");
+  // 최소 배율 : 창에 월드 전체가 맞는 배율(minZoom)의 ZOOM_OUT배 (V1.0 : HUD에 가리지 않게 맵을 더 작게 볼 수 있도록 사양 변경)
+  boolean bounds = abs(zmax - c.maxZoom) < 1e-5 && abs(zmin - c.minZoom * ZOOM_OUT) < 1e-5;
+  float cxz = c.cx, cyz = c.cy;
+  c.pan(-1e6, -1e6);                                             // 맵이 창보다 작을 때 : 옮겨도 맵 전체가 화면 안에 남는다
+  boolean inside = c.toScreenX(0) >= -0.5 && c.toScreenY(0) >= -0.5;
+  c.pan(1e7, 1e7);
+  inside &= c.toScreenX(WORLD_W) <= 1200.5 && c.toScreenY(WORLD_H) <= 800.5;
+  bounds &= inside;
+  report("T15c 배율 범위", bounds, "최대 " + nf(zmax, 1, 2) + ", 최소 " + nf(zmin, 1, 3) + " (월드 전체가 맞는 배율 " + nf(c.minZoom, 1, 3) + "의 " + ZOOM_OUT + "배)"
+    + ", 축소 상태에서 옮겨도 맵이 화면 안 " + (inside ? "O" : "X"));
   pass &= bounds;
 
   c.zoomAt(600, 400, 3.0);

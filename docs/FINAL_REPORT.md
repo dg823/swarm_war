@@ -184,3 +184,12 @@
 - 검증 : 모드별 설정을 넣은 뒤 전체 회귀 gold, obs, part1, part2, form, tac, flow, fx, view, menu, stress, long — **115 통과 / 0 실패**, 샌드박스 결과 체크섬 원본과 동일.
 
 **변경 파일** (1~7장 작업은 커밋 `4967e65`, 8~9장 작업은 아직 커밋 전) : 9장에서 `Config.pde`(배고픔 기준 상수), `Commander.pde`(`hungerGate`, `obeyMinEnergy`), `GameMode.pde`(모드별 적용, 모드 설명) 수정, `SelfTestFinal.pde`(`tacexp`, `war`), `SelfTestObserve.pde`(`shot_war.png`). 8장에서 `Observe.pde`, `SelfTestObserve.pde`, `.gitignore` 추가, `swarm_war.pde`, `Hud.pde`, `SelfTest.pde`, `SelfTestFinal.pde`, `README.md`, `HANDOFF.md` 수정. 1~7장 : `BoidsSystem`, `Commander`, `Ecosystem`, `Effects`, `Hud`, `Renderer`, `SelfTest`, `Setup`, `Stats`, `Tactics`, `WarView`, `World`, `swarm_war`(.pde), `tools/run_selftest.ps1`, `HANDOFF.md`, 새 파일 `README.md`, `SelfTestFinal.pde`, `docs/FINAL_REPORT.md`.
+
+## 10. 전체 화면과 축소 (후속 요청)
+
+- 게임은 전체 화면으로 실행한다. 자체 테스트(`SELFTEST`)는 기존과 같은 1200x800 창.
+- 시작할 때와 `Home` 키를 누를 때, 위 상태 바(96px)·오른쪽 그래프·아래 도움말(48px)을 피한 빈 영역에 맵 전체를 맞춘다.
+- 휠 축소 한도를 맵이 화면에 꽉 차는 배율의 0.6배로 넓혔다. 맵이 화면보다 작을 때도 맵 전체가 화면 안에 남도록 이동을 제한한다.
+- 아래 도움말 두 번째 줄의 글자 아랫부분이 1920x1080에서 잘려, 도움말 바를 40px에서 48px로 늘리고 글자를 올렸다.
+- **테스트 기준 변경 :** T15c의 최소 배율 기준을 0.50에서 0.30(= `minZoom * ZOOM_OUT`)으로 바꿨다. 사용자가 축소 한도 확대를 요청해 사양이 바뀐 것이며, 맵이 화면 밖으로 사라지지 않는지 확인하는 검사는 그대로 둔다.
+- 실행한 회귀 테스트 : `gold`(체크섬 6개 모두 그대로), `part2` 32/32, `view` 6/6, `fx` 5/5, `obs` 4/4, `menu` 3/3, `part1` 41/41. 도움말 위치 수정 뒤에는 자체 테스트를 다시 돌리지 않고, 실제 실행 화면 캡처로 글자가 잘리지 않는 것만 확인했다.
