@@ -4,3 +4,6 @@ exports/
 shot_*.png
 obs_export/
 obs_export_check/
+# P 스크린샷, J 전장 PDF, I 녹화 프레임 (실행할 때 생긴다)
+captures/
+frames/

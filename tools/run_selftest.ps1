@@ -14,6 +14,7 @@
 #
 # -Only 값: part1, part2, evo, noevo, balance, duels, genetics, inv, perf, final, v05, shots, renderprof, dbg, form, f4, tac, flow, fx, view, menu,
 #           long(30분 장시간), stress(극단 상황 ST1~ST5), bal(밸런스 측정), gold(결과 체크섬)
+#           obs(관찰 도구), media(미디어·연출 MD1~MD6 + 스크린샷 shot_media_*.png)
 #           (빈 값이면 전체. 스크린샷 shot_*.png 은 임시 폴더에 저장된다)
 #
 # 주의

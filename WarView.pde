@@ -278,7 +278,7 @@ class WarView {
     noFill();
     stroke(255, 225, 120);
     strokeWeight(2);
-    float r = 120 + 30 * p;
+    float r = 120 + 30 * p + 45 * snd.level();          // 음악 음량에 맞춰 고리가 커진다 (CH15 사운드 시각화)
     ellipse(hotX, hotY, r * 2, r * 2);
     strokeWeight(1);
   }
@@ -334,6 +334,7 @@ class Minimap {
       noStroke();
       fill(8, 10, 16, 235);
       rect(0, 0, W, H + STAT_H, 5);
+      if (terrain.show && terrain.mini != null) image(terrain.mini, 0, 0);   // 미리 줄여 둔 지형 (확대/축소 없이 복사만)
       float sx = W / WORLD_W, sy = H / WORLD_H;
       fill(30, 33, 40);
       for (int o = 0; o < w.nObs; o++) ellipse(w.obX[o] * sx, w.obY[o] * sy, w.obR[o] * 2 * sx, w.obR[o] * 2 * sy);

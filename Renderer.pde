@@ -15,12 +15,15 @@ class Renderer {
   float vl, vt, vr, vb;             // 지금 화면에 보이는 월드 영역
 
   void draw(World w, Camera cam, int player, Effects fx, GameMode gm) {
+    terrain.ensure(w);                                     // 시드가 바뀌었으면 지형을 다시 만든다
     if (trails) {
       noStroke();
       fill(6, 8, 14, 38);
       rect(0, 0, width, height);
-    } else {
+    } else if (!terrain.drawScreen(cam)) {               // 지형/열지도(Y/K)가 화면 픽셀을 직접 채우면 background()는 필요 없다
       background(6, 8, 14);
+    } else if (recorder != null) {
+      recorder.background(6, 8, 14);                     // PDF 저장 중 : 픽셀 복사는 PDF에 남지 않으므로 PDF에만 따로 그린다
     }
 
     vl = cam.left(30);
@@ -31,6 +34,7 @@ class Renderer {
     lod = lodFor(cam);
     pushMatrix();
     cam.apply();
+    if (recorder != null && terrain.show && terrain.ground != null && !trails) recorder.image(terrain.ground, 0, 0, WORLD_W, WORLD_H);
     drawBackdrop();
     if (view.overlay) view.drawOverlay(w, this);          // V0.9 우세 지역, 전선, 오아시스 점령
     if (gm.mode == MODE_CONQUEST) drawZones(w, gm);
@@ -53,17 +57,22 @@ class Renderer {
   }
 
   // 장애물 (V0.6) : 어두운 바위. 불투명 색만 쓴다 (반투명은 느리다)
+  //   noise로 울퉁불퉁한 다각형 (Terrain.ensureRocks). 충돌 판정은 기존 원 그대로이고 모양만 다르다.
   void drawObstacles(World w) {
+    terrain.ensureRocks(w);
     strokeWeight(2);
     for (int o = 0; o < w.nObs; o++) {
       float r = w.obR[o];
       if (w.obX[o] + r < vl || w.obX[o] - r > vr || w.obY[o] + r < vt || w.obY[o] - r > vb) continue;
       stroke(58, 62, 72);
       fill(22, 24, 30);
-      ellipse(w.obX[o], w.obY[o], r * 2, r * 2);
+      terrain.drawRock(o, 1);
       noStroke();
       fill(30, 33, 40);
-      ellipse(w.obX[o] - r * 0.2, w.obY[o] - r * 0.2, r * 1.1, r * 1.1);
+      pushMatrix();                                          // 윗면 : 왼쪽 위로 조금 옮겨 작게 (입체감)
+      translate(-r * 0.18, -r * 0.18);
+      terrain.drawRock(o, 0.58);
+      popMatrix();
     }
     strokeWeight(1);
   }

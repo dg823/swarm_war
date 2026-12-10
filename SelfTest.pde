@@ -25,6 +25,7 @@ void runSelfTest() {
     else if (SELFTEST_ONLY.equals("gold")) printGoldenChecksums();   // 최적화 전후 결과 비교용 체크섬
     else if (SELFTEST_ONLY.equals("bal")) balanceReport();           // 밸런스 측정 (8시드 x 10분, 약 3~4분)
     else if (SELFTEST_ONLY.equals("obs")) testObserve();             // 관찰 도구 OB1~OB4 (+ 스크린샷)
+    else if (SELFTEST_ONLY.equals("media")) testMedia();             // 미디어·연출 MD1~MD6 (+ 스크린샷)
     else if (SELFTEST_ONLY.equals("tacexp")) tacticsExperiment();    // 전략 AI 배고픔 기준 실험 (약 10분)
     else if (SELFTEST_ONLY.equals("war")) warReport();               // 전쟁 모드 결과 측정 (모드 4개 x 6시드, 약 10~15분)
     else if (SELFTEST_ONLY.equals("part1")) {            // T1~T13 (진화 실험 제외)
@@ -1875,6 +1876,11 @@ boolean testRenderPerf() {
 int stFrame = 0;
 
 void selfTestFrame() {
+  if (SELFTEST_ONLY.equals("media")) {                  // 지형·열지도, 결과 화면, 알림, 설정 화면 스크린샷
+    mediaShots();
+    exit();
+    return;
+  }
   if (SELFTEST_ONLY.equals("obs")) {                    // 관찰 도구 스크린샷
     observeShots();
     exit();

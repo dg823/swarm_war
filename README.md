@@ -7,10 +7,12 @@ Processing으로 만든 **군집 전쟁 시뮬레이션**입니다. 세 종족 �
 ## 실행 방법
 
 1. [Processing 4.x](https://processing.org/download)를 설치합니다.
+   - **라이브러리 2개가 필요합니다** : 스케치 → 라이브러리 가져오기 → 라이브러리 추가에서 `Minim`과 `Video Library for Processing 4`를 설치합니다. (PDF 출력은 Processing에 기본으로 들어 있습니다.)
 2. 이 폴더(`swarm_war`)를 받습니다. **폴더 이름이 `swarm_war`여야 합니다** (Processing은 폴더 이름과 메인 파일 이름이 같아야 합니다).
 3. Processing에서 `swarm_war.pde`를 열고 실행(▶)합니다.
 4. 처음에 뜨는 **전장 설정 화면**에서 모드와 규모를 고르고 `ENTER`로 시작합니다.
 
+- 음악·효과음·영상은 `data` 폴더에 넣습니다 (없어도 실행됩니다). 파일 이름과 GPT용 생성 프롬프트는 [docs/MEDIA_PROMPTS.md](docs/MEDIA_PROMPTS.md)에 있습니다.
 - 한글은 Windows의 `Malgun Gothic` 글꼴을 씁니다. macOS에서는 `swarm_war.pde`의 `createFont("Malgun Gothic", 16)`을 `AppleSDGothicNeo-Regular` 등 한글 글꼴로 바꿉니다.
 - 명령줄 실행: `Processing.exe cli --sketch=<폴더 경로> --run`
 
@@ -65,6 +67,21 @@ Processing.exe cli --sketch=<swarm_war 폴더> --output=<저장소 밖 폴더> -
 | `M` | 게임 모드 변경 |
 | `R` / `N` | 같은 시드로 재시작 / 새 시드로 재시작 |
 | `TAB` `G` `T` `F` `H` | 그래프 / 격자 / 잔상 / 효과 수준 / HUD 숨김 |
+| 가운데 버튼 드래그 | 화면 이동 (관찰 모드에서는 오른쪽 버튼 드래그도) |
+
+## 미디어와 연출 (수업 내용 반영)
+
+수업(CH1~CH17)에서 배운 내용을 전쟁 시뮬레이션에 맞게 넣었습니다. 장별 대응은 [docs/COURSE_MAP.md](docs/COURSE_MAP.md)에 있습니다. 모두 화면 전용이라 시뮬레이션 결과는 바뀌지 않습니다.
+
+| 조작 | 기능 |
+|---|---|
+| `Y` | 지형 : `noise()`로 만든 등고선 지형 (시드마다 다름, 오아시스 주변은 푸름). `data/ground.png`가 있으면 그 그림을 어둡게 바꿔 씀. 바위도 noise로 울퉁불퉁 |
+| `K` | 전투 열지도 : 최근 교전·전사 위치를 HSB 팔레트(파랑 → 빨강 → 노랑)로. 6초마다 절반으로 식음 |
+| `U` | 소리 켜기/끄기 : 메뉴/전투 음악(교전이 많을수록 커짐), 교전·사망 효과음(화면 위치에 따라 좌우), 경보, 승리/패배. 화면 오른쪽 위에 음향 스코프(파형) |
+| `]` | 손전등 지휘 : 웹캠에서 가장 밝은 점(휴대폰 손전등)을 따라 지휘 중이면 이동 명령, 관찰 중이면 카메라 이동. 실루엣 창 표시 |
+| `P` / `I` / `J` | 스크린샷(`captures`) / 연속 프레임 녹화(`frames`, 무비 메이커로 동영상) / 전장 벡터 PDF(`captures`) |
+| 설정 화면 | 마우스로 조작 (올리면 선택, 좌·우클릭과 휠로 값, 시작 버튼), 제목 애니메이션, 종족 문장, 뒤에 인트로 영상 |
+| 자동 | 전투 개시 알림(글자 모션), 결과 화면(멈춘 전장을 흑백→승리 색으로, 승리 영상 합성, 제목 글자가 떨어져 튕김, 통계 타자기 효과) |
 
 ## 관찰·분석 도구
 
@@ -101,6 +118,7 @@ Strategic AI (1Hz)  종족 전체 목표: 공격할 종족, 방어, 후퇴
 | `Renderer`, `Effects`, `BattleFx`, `WarView`, `Camera`, `Hud` | 그리기, 효과, 전장 연출, 카메라, 화면 정보 |
 | `GameMode`, `Setup` | 게임 모드, 전장 설정 화면 |
 | `Observe` | 관찰 도구 (개체 선택, 결정 로그, 통계 저장) |
+| `Terrain`, `Sound`, `Cinema`, `Typo`, `Output` | 지형·열지도·바위, 음악·효과음·스코프, 영상·손전등, 문장·글자 연출·결과 화면, 스크린샷·녹화·PDF |
 | `SelfTest*.pde` | 자체 검증 |
 
 ## 자체 검증
@@ -113,6 +131,7 @@ Strategic AI (1Hz)  종족 전체 목표: 공격할 종족, 방어, 후퇴
 .\tools\run_selftest.ps1 -Only long     # 30분 장시간 실행
 .\tools\run_selftest.ps1 -Only stress   # 급증·급감, 명령 연타, 연속 재시작, 배속
 .\tools\run_selftest.ps1 -Only obs      # 관찰 도구 (결과에 영향 없음, 선택, CSV)
+.\tools\run_selftest.ps1 -Only media    # 미디어·연출 (결과에 영향 없음, 지형, 열지도, 파일 없음, 출력)
 ```
 
 `-Hide`를 붙이면 검증 창이 화면 밖에 떠서 다른 작업을 방해하지 않습니다.

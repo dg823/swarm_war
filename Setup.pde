@@ -2,6 +2,8 @@
 //   모드, 지휘 종족(관찰/RED/BLUE/GREEN), 종족별 시작 개체 수, 먹이 생성량, 장애물을 고르고 ENTER로 새 전장을 시작한다.
 //   설정 화면이 열려 있는 동안 뒤의 전장은 계속 돌아간다 (시작하면 고른 설정으로 처음부터 다시 만든다).
 // 조작 : UP/DOWN 항목, LEFT/RIGHT 값, ENTER 시작, O 닫기(설정을 적용하지 않음)
+//        마우스 : 항목에 올리면 선택(롤오버), 좌클릭 값 다음 / 우클릭 값 이전, 휠 값 바꾸기, 시작 버튼 클릭 (CH11)
+//        제목은 매 프레임 물결치며 색이 돈다 (Typo.pde). data/intro.mp4가 있으면 뒤에 인트로 영상이 흐른다.
 
 class SetupMenu {
   boolean open = !SELFTEST;                   // 자체 검증 중에는 열지 않는다 (키 입력 검증과 겹치지 않도록)
@@ -56,6 +58,44 @@ class SetupMenu {
     return true;
   }
 
+  // ---------- 마우스 ----------
+
+  float pw = 620, ph = 470;
+  float px() { return (width - pw) / 2; }
+  float py() { return (height - ph) / 2; }
+
+  // 화면 위치 -> 항목 번호 (0~6 값 항목, 7 시작 버튼, -1 없음)
+  int rowAt(float mx, float my) {
+    float x = px(), y0 = py() + 84;
+    for (int r = 0; r < ROWS - 1; r++) {
+      float y = y0 + r * 40;
+      if (mx > x + 16 && mx < x + pw - 16 && my > y - 6 && my < y + 28) return r;
+    }
+    float by = py() + ph - 64;
+    if (mx > x + pw / 2 - 110 && mx < x + pw / 2 + 110 && my > by && my < by + 42) return ROWS - 1;
+    return -1;
+  }
+
+  void hover(float mx, float my) {
+    int r = rowAt(mx, my);
+    if (r >= 0) sel = r;                       // 롤오버 : 올라간 항목을 고른다
+  }
+
+  void click(float mx, float my, int button) {
+    int r = rowAt(mx, my);
+    if (r < 0) return;
+    sel = r;
+    if (r == ROWS - 1) start();
+    else change(button == RIGHT ? -1 : 1);
+  }
+
+  void wheel(float mx, float my, int count) {
+    int r = rowAt(mx, my);
+    if (r < 0 || r == ROWS - 1 || count == 0) return;
+    sel = r;
+    change(count < 0 ? 1 : -1);
+  }
+
   // 시작하자마자 끝나 버리는 설정이면 그 이유 (괜찮으면 null)
   String problem() {
     int alive = 0;
@@ -79,6 +119,9 @@ class SetupMenu {
     restart(world.seed);
     gm.setMode(mode(), world);
     isPaused = false;
+    color c = player >= 0 ? world.species[player].col : color(255, 225, 140);
+    announcer.show("전투 개시", modeName(gm.mode) + " 모드  ·  " + (player >= 0 ? world.species[player].name + " 지휘" : "관찰 (세 종족 모두 AI)"), c);
+    snd.command();
   }
 
   String label(int r) {
@@ -105,7 +148,7 @@ class SetupMenu {
   int lastSig;
 
   int signature() {
-    int h = ((sel * 31 + modeIdx) * 31 + ctrl + 1) * 31 + (obstacles ? 1 : 0);
+    int h = ((sel * 31 + modeIdx) * 31 + ctrl + 1) * 31 + (obstacles ? 1 : 0) + (cinema.introPlaying ? 2 : 0);
     for (int s = 0; s < N_SPECIES; s++) h = h * 31 + pop[s];
     return h * 31 + (int) food;
   }
@@ -129,26 +172,24 @@ class SetupMenu {
       }
     }
     image(buf, 0, 0);
+    drawMenuTitle(px() + 28, py() + 22);          // 제목은 매 프레임 움직인다 (글자 9개)
   }
 
   void drawContent() {
     noStroke();
-    fill(0, 170);
+    fill(0, cinema.introPlaying ? 120 : 170);     // 인트로 영상이 있으면 덜 어둡게
     rect(0, 0, width, height);
 
-    float pw = 620, ph = 470, px = (width - pw) / 2, py = (height - ph) / 2;
+    float px = px(), py = py();
     fill(12, 16, 26, 245);
     stroke(90, 110, 150);
     rect(px, py, pw, ph, 10);
     noStroke();
 
     textAlign(LEFT, TOP);
-    fill(255);
-    textSize(30);
-    text("SWARM WAR", px + 28, py + 22);
     fill(170);
     textSize(14);
-    text("전장 설정", px + 220, py + 36);
+    text("전장 설정", px + 262, py + 36);
 
     float ry = py + 84;
     for (int r = 0; r < ROWS - 1; r++) {
@@ -157,10 +198,7 @@ class SetupMenu {
         fill(255, 255, 255, 26);
         rect(px + 16, y - 6, pw - 32, 34, 6);
       }
-      if (r >= 2 && r <= 4) {
-        fill(world.species[r - 2].col);
-        rect(px + 30, y + 5, 12, 12);
-      }
+      if (r >= 2 && r <= 4) drawEmblemAt(r - 2, px + 24, y - 2, 24, 255);   // 종족 문장 (tint로 색을 입힌 그림)
       fill(r == sel ? 255 : 200);
       textSize(17);
       text(label(r), px + 52, y);
@@ -190,6 +228,6 @@ class SetupMenu {
 
     fill(140);
     textSize(12);
-    text("UP/DOWN 항목   LEFT/RIGHT 값 바꾸기   ENTER 시작   O 닫기", width / 2, py + ph + 18);
+    text("UP/DOWN 항목   LEFT/RIGHT 값 바꾸기   ENTER 시작   O 닫기   |   마우스 : 올리기 선택, 좌/우클릭·휠 값, 시작 버튼", width / 2, py + ph + 18);
   }
 }

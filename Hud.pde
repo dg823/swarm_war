@@ -93,8 +93,13 @@ class Hud {
     text(t, 16, BAR_H + 8);
   }
 
-  // 승패가 정해지면 화면 중앙에 결과
+  // 승패가 정해지면 결과 화면 (Typo.pde의 Finale : 흑백 전장 + 승리 영상 + 글자 모션 + 통계)
   void drawResult(World w, GameMode gm) {
+    finale.draw(w, gm);
+  }
+
+  // 예전 결과 표시 (글자만). 지금은 쓰지 않지만 비교용으로 남겨 둔다.
+  void drawResultPlain(World w, GameMode gm) {
     if (!gm.over) return;
     noStroke();
     fill(0, 150);
@@ -278,7 +283,8 @@ class Hud {
     text(player < 0
       ? "관찰 모드 (모두 AI)   |   클릭 개체 정보   L 결정 로그   X 통계 저장   |   1/2/3 종족 지휘   Z 진형   B 분대   C 카메라: " + view.camName() + "   V 전선 지도"
       : "명령 : 좌클릭 이동   우클릭 방어   Q 공격   E 후퇴   Z 진형   |   Shift+클릭 개체 정보   L 로그   X 저장   |   0 관찰   C 카메라: " + view.camName() + "   V 지도", 12, height - 30);
-    text("화면 : WASD 이동   휠 확대/축소   Home 전체 보기   TAB 그래프   G 격자   T 잔상   F 효과   H 숨김   |   SPACE 정지   , . 배속   M 모드   O 설정   R 재시작   N 새 시드   UP/DOWN 개체 +-50",
+    text("화면 : WASD·가운데 드래그 이동  휠 확대  Home 전체  TAB 그래프  G 격자  T 잔상  F 효과  H 숨김  |  SPACE 정지  , . 배속  M 모드  O 설정  R 재시작  N 새 시드"
+      + "  |  Y 지형  K 열지도  U 소리  ] 손전등  P 사진  I 녹화  J PDF",
       12, height - 14);
   }
 }

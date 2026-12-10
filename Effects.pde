@@ -246,7 +246,7 @@ class Effects {
   // 개체 아래 : 배경 입자, 군집 중심 후광
   void drawBelow(World w) {
     int L = effective(w);
-    if (L >= 1) battle.drawBelow(rdr);            // 그을음 (V0.8)
+    if (L >= 1 && !terrain.heat) battle.drawBelow(rdr);   // 그을음 (V0.8). 전투 열지도(K)를 볼 때는 검은 자국이 열지도를 가리므로 뺀다
     if (L < 2) return;                            // 배경 입자와 군집 후광은 "보통" 이상에서만
     stroke(26, 28, 33);                           // 불투명 (배경과 미리 섞은 색)
     strokeWeight(3);
